@@ -28,12 +28,27 @@ pub fn database() -> Result<MySqlConnectOptions> {
 }
 
 pub fn origin() -> Result<String> {
-    let invalid=||AppError::bad("APP_URL 请填写完整站点地址，例如 https://pan.example.com");
-    let url=reqwest::Url::parse(&required("APP_URL")?).map_err(|_|invalid())?;
-    if !(url.scheme()=="https" || (url.scheme()=="http" && matches!(url.host_str(),Some("localhost"|"127.0.0.1"|"[::1]"))))
+    parse_origin(&required("APP_URL")?)
+}
+
+fn parse_origin(raw: &str) -> Result<String> {
+    let invalid=||AppError::bad("APP_URL 请填写完整 HTTP 或 HTTPS 站点地址");
+    let url=reqwest::Url::parse(raw).map_err(|_|invalid())?;
+    if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none() || !url.username().is_empty() || url.password().is_some()
         || url.path()!="/" || url.query().is_some() || url.fragment().is_some() {return Err(invalid())}
     Ok(url.origin().ascii_serialization())
+}
+
+#[test]
+fn managed_site_origins() {
+    for address in ["http://pan.example.com", "https://pan.example.com", "http://localhost:8000"] {
+        assert_eq!(parse_origin(address).ok().as_deref(), Some(address));
+    }
+    for bad in ["ftp://pan.example.com", "http://user@pan.example.com", "http://pan.example.com/path",
+                "http://pan.example.com/?q=1", "http://pan.example.com/#fragment"] {
+        assert!(parse_origin(bad).is_err());
+    }
 }
 
 fn key_file(new_db: bool) -> Result<[u8;32]> {

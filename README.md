@@ -52,7 +52,7 @@
 1. **准备环境**　在宝塔 Linux 面板 13.x 启动 Nginx 和本机 MySQL。把一个空闲子域名解析到服务器，先别在宝塔里建同名网站。
 2. **打开应用市场**　在「软件商店 → 第三方应用 → 导入插件」上传 [Rust 站点管理器最新版](https://github.com/touensan/baiyun-bt-rustsite/releases/latest/download/rustsite.zip)。打开插件设置，点「应用市场」，找到 **RustPan**。
 3. **导入安装**　点「下载应用包」，在发布页下载 [rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)。回到 RustPan 卡片点「导入安装」，选中这个 ZIP。两个安装包都不用解压。
-4. **登录网盘**　保留自动建库，填写域名和管理员密码，核对来源后勾选确认，点「安装并开启 HTTPS」。完成后点「打开运营后台」，用 **`admin`** 登录。
+4. **登录网盘**　保留自动建库，填写域名和管理员密码，核对来源后勾选确认，在管理器 3.1.1 及以上版本中，默认点「安装并启动」使用 HTTP，也可勾选申请证书并强制跳转到 HTTPS。HTTP 不加密，建议先启用 HTTPS 再登录。完成后点「打开运营后台」，用 **`admin`** 登录。
 
 如果中国大陆的服务器从 GitHub 下载缓慢或连接不稳定，可在电脑上通过夸克网盘下载[管理器](https://pan.quark.cn/s/d9a378e2fe28)和[`rustpan-linux-x86_64.zip`](https://pan.quark.cn/s/32cc308ff15c)，再按上面的步骤手动上传两个 ZIP，无需解压。
 
