@@ -4,8 +4,6 @@
 
 <h1 align="center">白云Rust外链网盘</h1>
 
-**[夸克网盘离线下载](https://pan.quark.cn/s/32cc308ff15c)**　先将[管理器 rustsite.zip](https://pan.quark.cn/s/d9a378e2fe28) 和 `rustpan-linux-x86_64.zip` 下载到电脑，无需解压。在宝塔「软件商店 → 第三方应用」导入管理器，再到「Rust 站点管理 → 快捷安装」上传应用包。 文件夹内附版本和 SHA-256 校验值。
-
 **RustPan** 是一套支持商业化运营的开源外链网盘系统，可生成文件、图片、音乐和视频外链。站长可以开通**付费下载**，按月或按年销售**付费空间**套餐，并为上传者和推广者设置收益分成。
 
 文件可以存到本机、**Cloudflare R2** 或其他兼容 S3 的对象存储，也可以通过 WebDAV 网关对接**夸克网盘**。支持 **AI 违规文件审核**，内置离线语音识别，管理员可以查看检测证据、复核文件和处理申诉。
@@ -52,9 +50,11 @@
 ### 第二步，从应用市场安装网盘
 
 1. **准备环境**　在宝塔 Linux 面板 13.x 启动 Nginx 和本机 MySQL。把一个空闲子域名解析到服务器，先别在宝塔里建同名网站。
-2. **打开应用市场**　在「软件商店 → 第三方应用 → 导入插件」上传 [Rust 站点管理器 3.0.1](https://github.com/touensan/baiyun-bt-rustsite/releases/download/v3.0.1/rustsite.zip)。打开插件设置，点「应用市场」，找到 **RustPan**。
+2. **打开应用市场**　在「软件商店 → 第三方应用 → 导入插件」上传 [Rust 站点管理器最新版](https://github.com/touensan/baiyun-bt-rustsite/releases/latest/download/rustsite.zip)。打开插件设置，点「应用市场」，找到 **RustPan**。
 3. **导入安装**　点「下载应用包」，在发布页下载 [rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)。回到 RustPan 卡片点「导入安装」，选中这个 ZIP。两个安装包都不用解压。
 4. **登录网盘**　保留自动建库，填写域名和管理员密码，核对来源后勾选确认，点「安装并开启 HTTPS」。完成后点「打开运营后台」，用 **`admin`** 登录。
+
+如果中国大陆的服务器从 GitHub 下载缓慢或连接不稳定，可在电脑上通过夸克网盘下载[管理器](https://pan.quark.cn/s/d9a378e2fe28)和[`rustpan-linux-x86_64.zip`](https://pan.quark.cn/s/32cc308ff15c)，再按上面的步骤手动上传两个 ZIP，无需解压。
 
 已装管理器 3.0.0 的站长可以直接点「快捷安装」导入网盘 ZIP。安装包自带前后台、服务端和离线语音模型，无需安装 Rust、Node.js、PHP 或 Redis。[图文教程与常见问题](docs/baota.md) · [旧版站点与升级说明](docs/baota.md#8-日常管理与备份)
 
