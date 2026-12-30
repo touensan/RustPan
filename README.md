@@ -33,9 +33,11 @@
 
 ## 用宝塔快捷安装 RustPan
 
+**会用宝塔面板安装 WordPress，就能自己搭建 RustPan。** 从应用市场导入网盘安装包，填好域名和管理员密码，管理器会自动创建网站和数据库。
+
 ### 第一步，准备一台服务器
 
-**还没有服务器？搭建 RustPan，我们首推[雨云](https://www.rainyun.com/awa_?s=rustpan)。** 在「云服务器 RCS」里选好 Linux 系统，勾选预装宝塔面板。开机后从雨云控制台点「管理面板」，就能像装 WordPress 时一样直接在宝塔里操作。[已有宝塔服务器，直接安装网盘](#第二步从应用市场安装网盘)。
+**还没有服务器？搭建 RustPan，我们首推[雨云](https://www.rainyun.com/awa_?s=rustpan)。** 在「云服务器 RCS」里选好 Linux 系统，勾选预装宝塔面板。开机后从雨云控制台点「管理面板」，就能进入宝塔。[已有宝塔服务器，直接安装网盘](#第二步从应用市场安装网盘)。
 
 [![雨云新人首月五折，RustPan 专属邀请码 awa](docs/assets/rainyun-offer.png)](https://www.rainyun.com/awa_?s=rustpan)
 
