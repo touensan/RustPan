@@ -1,0 +1,5 @@
+CREATE TABLE rustpan_installation (
+    id TINYINT PRIMARY KEY,
+    key_id CHAR(64) CHARACTER SET ascii NOT NULL,
+    installed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

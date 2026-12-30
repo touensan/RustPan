@@ -1,0 +1,211 @@
+/* Shared Whiteyun cloud-blue system for the portal and the Vue console.
+   Keep list geometry in the existing pages; this layer owns the visual theme. */
+:root {
+  --wy-blue: #0a84ff;
+  --wy-action: #0768ca;
+  --wy-action-end: #0861ba;
+  --wy-bg: #f4f8fc;
+  --wy-surface: #fff;
+  --wy-glass: rgba(255, 255, 255, .88);
+  --wy-border: #dbe7f4;
+  --wy-text: #172033;
+  --wy-muted: #596b82;
+  --wy-soft: #edf5ff;
+  --wy-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 6px 22px rgba(23,35,61,.045);
+  --wy-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --el-color-primary: var(--wy-action);
+  --el-color-primary-light-3: #518fd5;
+  --el-color-primary-light-5: #83b4e5;
+  --el-color-primary-light-7: #b5d2ef;
+  --el-color-primary-light-8: #cde1f4;
+  --el-color-primary-light-9: #e6f0fa;
+  --el-color-primary-dark-2: #0653a2;
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-text-color-primary: var(--wy-text);
+  --el-text-color-regular: #34465d;
+  --el-text-color-secondary: var(--wy-muted);
+  --el-border-color: var(--wy-border);
+  --el-border-color-light: var(--wy-border);
+  --el-fill-color-light: var(--wy-soft);
+  --rp-page-bg: var(--wy-bg);
+  --rp-surface: var(--wy-surface);
+  --rp-border: var(--wy-border);
+  --rp-border-soft: var(--wy-border);
+  --rp-text: var(--wy-text);
+  --rp-muted: var(--wy-muted);
+  --rp-radius: 14px;
+  --rp-shadow: var(--wy-shadow);
+  --portal-blue: var(--wy-action);
+  --portal-bg: var(--wy-bg);
+  --portal-surface: var(--wy-surface);
+  --portal-border: var(--wy-border);
+  --portal-text: var(--wy-text);
+  --portal-muted: var(--wy-muted);
+  --navbar-bg: var(--wy-glass);
+  --navbar-text: var(--wy-text);
+}
+
+html.dark {
+  --wy-bg: #101927;
+  --wy-surface: #192537;
+  --wy-glass: rgba(25,37,55,.94);
+  --wy-border: #31445d;
+  --wy-text: #eaf2fc;
+  --wy-muted: #acbed4;
+  --wy-soft: #22344c;
+  --wy-shadow: 0 6px 22px rgba(0,0,0,.1);
+  --wy-action: #78b8ff;
+  --el-color-primary-light-9: #223b57;
+  --el-text-color-regular: #c5d3e5;
+  --el-bg-color: var(--wy-surface);
+  --el-bg-color-overlay: var(--wy-surface);
+  --sidebar-bg: var(--wy-surface);
+  --sidebar-text: var(--wy-text);
+  --menu-hover: var(--wy-soft);
+}
+
+body, #app { font-family: var(--wy-font); }
+#app .app-main, .portal-shell {
+  background: radial-gradient(ellipse at 8% 0%, rgba(10,132,255,.055), transparent 45%), var(--wy-bg);
+  color: var(--wy-text);
+}
+#app .el-card, #app .drive-files, #app .drive-upload {
+  border: 1px solid var(--wy-border);
+  border-radius: 14px;
+  background: var(--wy-surface);
+  box-shadow: var(--wy-shadow);
+}
+#app .el-button { border-radius: 8px; font-weight: 550; }
+#app .el-button--primary:not(.is-plain):not(.is-link):not(.is-text),
+#app .admin-link, #app .primary-link {
+  background: linear-gradient(135deg, var(--el-color-primary), color-mix(in srgb, var(--el-color-primary) 92%, #17233d));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(7,104,202,.13);
+}
+html.dark #app .el-button--primary:not(.is-plain):not(.is-link):not(.is-text),
+html.dark #app .admin-link, html.dark #app .primary-link { color: #101927; }
+#app .el-button--primary:not(.is-disabled):hover { filter: brightness(1.04); }
+#app .el-button.is-link, #app .el-button.is-text { box-shadow: none; }
+#app .el-input__wrapper, #app .el-select__wrapper, #app .el-textarea__inner {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--wy-border) inset;
+}
+#app .el-input__wrapper.is-focus, #app .el-select__wrapper.is-focused,
+#app .el-textarea__inner:focus { box-shadow: 0 0 0 1px var(--el-color-primary) inset; }
+.el-dialog, .el-drawer { border: 1px solid var(--wy-border); border-radius: 16px; }
+.el-dialog { box-shadow: 0 20px 60px rgba(23,35,61,.18); }
+#app .el-table { --el-table-header-bg-color: var(--wy-soft); --el-table-row-hover-bg-color: var(--wy-soft); border-radius: 10px; }
+#app .el-table th.el-table__cell { color: var(--wy-muted); font-weight: 600; }
+#app .el-tag { border-radius: 6px; }
+
+/* Light navigation is the default; dark navigation remains a user option. */
+#app .sidebar-container.theme-light {
+  background: var(--wy-glass) !important;
+  border-right: 1px solid var(--wy-border) !important;
+  box-shadow: 6px 0 24px rgba(23,35,61,.035);
+  backdrop-filter: saturate(1.4) blur(24px);
+  --menu-hover: var(--wy-soft);
+}
+#app .sidebar-container.theme-light .scrollbar-wrapper,
+#app .sidebar-container.theme-light .el-menu,
+#app .sidebar-container.theme-light .sidebar-logo-container { background: transparent !important; }
+#app .sidebar-container.theme-light .sidebar-title { color: var(--wy-text); font-size: 16px; }
+#app .sidebar-container .el-menu-item,
+#app .sidebar-container .el-sub-menu__title {
+  margin: 3px 7px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#app .sidebar-container.theme-light .el-menu-item,
+#app .sidebar-container.theme-light .el-sub-menu__title {
+  background: transparent !important;
+  color: var(--wy-text) !important;
+}
+#app .sidebar-container.theme-light .svg-icon { color: var(--wy-blue); }
+#app .sidebar-container.theme-light .el-menu-item:not(.is-active):hover,
+#app .sidebar-container.theme-light .el-sub-menu__title:hover { background: var(--wy-soft) !important; }
+#app .sidebar-container.theme-light .el-menu-item.is-active {
+  color: #fff !important;
+  background: linear-gradient(135deg, #0877e6, #0768ca) !important;
+  box-shadow: 0 5px 12px rgba(7,104,202,.18);
+}
+#app .sidebar-container.theme-light .el-menu-item.is-active::before { display: none; }
+#app .sidebar-container.theme-light .el-menu-item.is-active .svg-icon,
+#app .sidebar-container.theme-light .el-menu-item.is-active .menu-title { color: #fff !important; }
+#app .sidebar-container .account-divider { color: var(--wy-muted); }
+#app .sidebar-container .account-divider__line { background: var(--wy-border); }
+#app .app-container .el-table__body-wrapper .el-scrollbar__wrap {
+  max-height: clamp(300px, calc(100vh - 390px), 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#app .app-container :is(.record-list,.audit-list,.picker-list,.pricing-list,.mobile-user-list,.mobile-files,.share-list,.task-list,.appeal-list,.records,.template-list,.evidence-list,.selected-files,.mobile-logs,.mobile-columns) {
+  max-height: clamp(300px, calc(100vh - 390px), 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#app .hideSidebar .sidebar-container .el-menu-item,
+#app .hideSidebar .sidebar-container .el-sub-menu__title { margin-left: 3px; margin-right: 3px; }
+#app .navbar { background: var(--wy-glass); box-shadow: none; border-bottom: 1px solid var(--wy-border); backdrop-filter: blur(20px); }
+#app .navbar .right-menu-item, #app .navbar .el-dropdown { color: var(--wy-muted); }
+#app .tags-view-container { background: var(--wy-glass); border-bottom-color: var(--wy-border); box-shadow: none; }
+#app .tags-view-container .tags-view-item { border-radius: 7px; }
+#app .moderation-page .summary-item { border-radius: 12px; background: var(--wy-surface); box-shadow: var(--wy-shadow); }
+
+/* Portal navigation uses the same light shell and cloud-blue actions. */
+#app .portal-header { background: var(--wy-glass); border-bottom: 1px solid var(--wy-border); box-shadow: 0 3px 18px rgba(23,35,61,.035); backdrop-filter: blur(20px); }
+#app .brand, #app .home-nav { color: var(--wy-text); }
+#app .brand { font-weight: 700; }
+#app .home-nav.is-active { color: var(--wy-action); }
+#app .admin-link { border-radius: 8px; }
+#app .drive-files-heading { background: var(--wy-surface); border-bottom-color: var(--wy-border); }
+#app .drive-columns { background: var(--wy-soft); }
+#app .drive-upload > summary { background: linear-gradient(100deg, var(--wy-soft), var(--wy-surface)); border-radius: 14px; }
+#app .drive-heading h1 { font-weight: 700; color: var(--wy-text); }
+#app .portal-footer { color: var(--wy-muted); border-top-color: var(--wy-border); }
+
+#app .pan-auth {
+  background: radial-gradient(ellipse at 15% 15%, rgba(90,200,250,.22), transparent 50%),
+    radial-gradient(ellipse at 85% 85%, rgba(10,132,255,.14), transparent 50%), var(--wy-bg);
+}
+#app .auth-footer { color: var(--wy-muted); }
+html.dark #app .auth-card { color: var(--wy-text); }
+
+html.dark #app .el-alert {
+  --el-alert-bg-color: var(--wy-soft);
+  --el-alert-border-color: var(--wy-border);
+  color: var(--wy-text);
+}
+
+html.dark #app .el-alert .el-alert__description,
+html.dark #app .el-alert .el-alert__title { color: var(--wy-text); }
+
+@media (max-width: 700px) {
+  #app .app-container :is(.record-list,.audit-list,.mobile-user-list,.mobile-files,.share-list,.task-list,.appeal-list,.records,.template-list,.evidence-list,.mobile-logs,.mobile-columns) {
+    max-height: clamp(360px, 58dvh, 620px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: var(--el-border-color-darker) transparent;
+    scrollbar-gutter: stable;
+    padding-right: 4px;
+  }
+  #app .app-container :is(.record-list,.audit-list,.mobile-user-list,.mobile-files,.share-list,.task-list,.appeal-list,.records,.template-list,.evidence-list,.mobile-logs,.mobile-columns)::-webkit-scrollbar {
+    width: 5px;
+  }
+  #app .app-container :is(.record-list,.audit-list,.mobile-user-list,.mobile-files,.share-list,.task-list,.appeal-list,.records,.template-list,.evidence-list,.mobile-logs,.mobile-columns)::-webkit-scrollbar-thumb {
+    border-radius: 8px;
+    background: var(--el-border-color-darker);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .sidebar-container, #app .main-container { transition: none; }
+}

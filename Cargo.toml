@@ -1,0 +1,57 @@
+[package]
+name = "rustpan"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+description = "白云Rust外链网盘 · RustPan"
+repository = "https://github.com/touensan/RustPan"
+
+[dependencies]
+libc = "0.2"
+axum = { version = "0.8.9", features = ["multipart"] }
+tokio = { version = "1", features = ["full"] }
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "mysql", "chrono", "migrate", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+chrono = { version = "0.4", features = ["serde"] }
+tower-http = { version = "0.6", features = ["fs", "trace", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+dotenvy = "0.15"
+bcrypt = "0.17"
+rand = "0.8"
+sha1 = "0.10"
+sha2 = { version = "0.10", features = ["oid"] }
+hex = "0.4"
+base64 = "0.22"
+aes-gcm = "0.10"
+texture2ddecoder = "=0.1.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "ico"] }
+rqrr = { version = "=0.10.1", default-features = false }
+font8x8 = "0.3"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+flate2 = "=1.1.10"
+tar = { version = "0.4", default-features = false }
+sysinfo = "0.38"
+
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "multipart"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
+redis = { version = "0.32", default-features = false, features = ["tokio-comp", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
+cron = "0.15"
+calamine = "0.36.1"
+rust_xlsxwriter = "0.90"
+rsa = { version = "0.9", features = ["sha2", "pem"] }
+md-5 = "0.10"
+subtle = "2"
+percent-encoding = "2"
+encoding_rs = "0.8.35"
+quick-xml = "0.41"
+tokio-util = { version = "0.7", features = ["io"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+
+[profile.release]
+strip = true
+lto = false
+codegen-units = 16

@@ -1,0 +1,20 @@
+<template>
+  <div v-loading="loading" class="paid-order-panel"><el-alert v-if="error" :title="error" type="warning" :closable="false" show-icon />
+    <template v-if="order"><el-alert :title="order.status === 'fulfilled' ? order.grantActive ? '付款已确认，访问授权已生效。' : '该订单已完成，但访问授权已撤销或失效。' : order.gatewayStatus === 'paid' ? '已确认收款，访问授权正在发放，请核对原订单。' : '等待付款或支付结果确认，请勿重复下单。'" :type="order.status === 'fulfilled' && order.grantActive ? 'success' : 'info'" :closable="false" show-icon />
+      <el-descriptions :column="1" border><el-descriptions-item label="订单号">{{ order.orderId }}</el-descriptions-item><el-descriptions-item label="资源">{{ order.name }}</el-descriptions-item><el-descriptions-item label="支付金额">{{ paidMoney(order.amountCents) }}</el-descriptions-item><el-descriptions-item label="支付方式">{{ paidMethod(order.payType) }}</el-descriptions-item><el-descriptions-item label="创建时间">{{ formatPanTime(order.createdAt) }}</el-descriptions-item></el-descriptions><p v-if="order.lastError" class="order-note">{{ order.lastError }}</p>
+      <template v-if="order.status !== 'fulfilled' && order.payInfo"><a v-if="paymentUrl(order.payInfo)" :href="paymentUrl(order.payInfo)" target="_blank" rel="noopener noreferrer" class="payment-action">打开支付页面</a><template v-else><p class="order-note">支付服务返回的信息如下。可向站长提供订单号核对。</p><el-input :model-value="order.payInfo" type="textarea" :rows="4" readonly aria-label="支付信息" /></template></template>
+      <p class="order-note">支付页面返回不等于授权已生效。以本站核对原订单的结果为准；已付款的文件仍受提取码、审核、删除及分享有效期限制。</p><div class="order-actions"><el-button :loading="loading" @click="refresh(false)">刷新订单</el-button><el-button v-if="order.status !== 'fulfilled'" type="primary" :loading="checking" @click="refresh(true)">核对支付结果</el-button><a v-if="order.status === 'fulfilled' && order.grantActive && resourceUrl(order.resourceUrl)" :href="resourceUrl(order.resourceUrl)" class="payment-action">继续访问资源</a></div>
+    </template><el-button v-else-if="error" @click="refresh(false)">重新读取订单</el-button>
+  </div>
+</template>
+<script setup lang="ts">
+import { onBeforeUnmount, ref, watch } from 'vue'
+import { getPaidOrder, paidMethod, paidMoney, paymentUrl, queryPaidOrder, resourceUrl, type PaidOrder } from '@/api/pan-paid'
+import { formatPanTime } from '@/utils/pan-time'
+const props = defineProps<{ orderId: string; initial?: PaidOrder; queryOnOpen?: boolean }>(), emit = defineEmits<{ updated: [order: PaidOrder] }>()
+const order = ref<PaidOrder>(), loading = ref(false), checking = ref(false), error = ref('')
+let revision = 0
+async function refresh(query: boolean) { if (!props.orderId || checking.value || loading.value) return; const current = ++revision; loading.value = !query; checking.value = query; error.value = ''; try { const result = query ? await queryPaidOrder(props.orderId) : await getPaidOrder(props.orderId); if (current === revision) { order.value = result; emit('updated', result) } } catch (failure) { if (current === revision) error.value = failure instanceof Error ? failure.message : '订单读取失败，请重试' } finally { if (current === revision) { loading.value = false; checking.value = false } } }
+watch(() => props.orderId, () => { ++revision; loading.value = false; checking.value = false; order.value = props.initial?.orderId === props.orderId ? props.initial : undefined; if (order.value) emit('updated', order.value); void refresh(!!props.queryOnOpen) }, { immediate: true }); onBeforeUnmount(() => { ++revision })
+</script>
+<style scoped>.paid-order-panel{min-width:0}.paid-order-panel .el-alert{margin-bottom:18px}.paid-order-panel :deep(.el-descriptions__content){overflow-wrap:anywhere}.order-note{font-size:13px;line-height:1.8;color:var(--el-text-color-secondary);overflow-wrap:anywhere}.order-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:20px}.order-actions .el-button+.el-button{margin-left:0}.payment-action{display:inline-flex;align-items:center;justify-content:center;background:var(--el-color-primary);padding:9px 16px;border-radius:4px;color:white;font-size:14px;text-decoration:none;margin-top:14px}.order-actions .payment-action{margin-top:0}</style>
