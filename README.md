@@ -31,23 +31,28 @@
 - **AI 审核违规文件**　可配置多个模型接口，结合站点规则检查文本、图片、PDF、视频抽帧和音频转写内容。违规文件可自动拦截，管理员可查看判定依据、重新检测或人工解封。
 - **统计与开放 API**　查看下载排行、流量和存储用量。其他网站或工具可通过 API 查询文件、分片上传、下载和创建打包任务。
 
-## 雨云服务器 · 新人首月五折
-
-[![雨云新人优惠，邀请码 awa，点击进入专属注册页](docs/assets/rainyun-offer.png)](https://www.rainyun.com/awa_?s=rustpan)
-
-**[通过 RustPan 专属入口注册雨云](https://www.rainyun.com/awa_?s=rustpan)**　邀请码 **`awa`**（推广链接，适用产品和折扣以雨云活动及结算页面为准）。
-
 ## 用宝塔快捷安装 RustPan
 
-准备一个已解析的空闲域名，在宝塔软件商店启动 Nginx 和本机 MySQL。**保留默认的自动建库选项，只需填写域名和管理员密码。** 管理器会创建独立数据库、配置网站、申请 HTTPS 证书。已有的 WordPress 网站和数据库可以照常使用。
+### 第一步，准备一台服务器
 
-1. **安装管理器**　在宝塔 Linux 面板 13.x 打开「软件商店 → 第三方应用 → 导入插件」，上传 [rustsite.zip](https://github.com/touensan/baiyun-bt-rustsite/releases/download/v3.0.0/rustsite.zip)。已安装 3.0.0 或兼容新版可跳过。
-2. **导入网盘**　打开「Rust 站点管理 → 设置 → 快捷安装 → 选择 ZIP 文件」，选中 [rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)。两个 ZIP 都不用解压。
-3. **安装并登录**　填域名和管理员密码，核对来源并勾选确认，点「安装并开启 HTTPS」。完成后点「打开运营后台」，用 **`admin`** 和刚才设置的密码登录。
+**还没有服务器？搭建 RustPan，我们首推[雨云](https://www.rainyun.com/awa_?s=rustpan)。** 在「云服务器 RCS」里选好 Linux 系统，勾选预装宝塔面板。开机后从雨云控制台点「管理面板」，就能像装 WordPress 时一样直接在宝塔里操作。[已有宝塔服务器，直接安装网盘](#第二步从应用市场安装网盘)。
 
-安装包适用于 Linux x86_64，包含网页、后台、服务端和离线语音模型，无需安装 Rust、Node.js、PHP 或 Redis。[环境要求、安装截图与常见问题](docs/baota.md) · [旧版站点与升级说明](docs/baota.md#8-日常管理与备份)
+[![雨云新人首月五折，RustPan 专属邀请码 awa](docs/assets/rainyun-offer.png)](https://www.rainyun.com/awa_?s=rustpan)
 
-![在宝塔 Rust 站点管理器中快捷安装 RustPan，演示使用示例面板数据](docs/screenshots/baota-install.gif)
+[通过 RustPan 专属入口注册雨云](https://www.rainyun.com/awa_?s=rustpan)（推广链接），邀请码 **`awa`**。新用户绑定微信后可按[雨云活动规则](https://www.rainyun.com/docs/platform/reward/agent)领取首月五折券，适用产品和实际折扣以结算页为准。
+
+建议选 Linux x86_64 和独立公网 IPv4。文件存在本机，就给硬盘多留点空间。做软件下载站，还要留意带宽和每月可用流量。[查看选购和建站步骤](docs/baota.md#1-准备一台服务器)
+
+### 第二步，从应用市场安装网盘
+
+1. **准备环境**　在宝塔 Linux 面板 13.x 启动 Nginx 和本机 MySQL。把一个空闲子域名解析到服务器，先别在宝塔里建同名网站。
+2. **打开应用市场**　在「软件商店 → 第三方应用 → 导入插件」上传 [Rust 站点管理器 3.0.1](https://github.com/touensan/baiyun-bt-rustsite/releases/download/v3.0.1/rustsite.zip)。打开插件设置，点「应用市场」，找到 **RustPan**。
+3. **导入安装**　点「下载应用包」，在发布页下载 [rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)。回到 RustPan 卡片点「导入安装」，选中这个 ZIP。两个安装包都不用解压。
+4. **登录网盘**　保留自动建库，填写域名和管理员密码，核对来源后勾选确认，点「安装并开启 HTTPS」。完成后点「打开运营后台」，用 **`admin`** 登录。
+
+已装管理器 3.0.0 的站长可以直接点「快捷安装」导入网盘 ZIP。安装包自带前后台、服务端和离线语音模型，无需安装 Rust、Node.js、PHP 或 Redis。[图文教程与常见问题](docs/baota.md) · [旧版站点与升级说明](docs/baota.md#8-日常管理与备份)
+
+![从宝塔应用市场安装 RustPan 的操作演示，使用示例面板数据](docs/screenshots/baota-install.gif)
 
 ## 界面预览
 

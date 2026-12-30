@@ -1,36 +1,56 @@
-# 在宝塔快捷安装白云Rust外链网盘
+# 用宝塔搭建白云Rust外链网盘
 
-准备好域名，在「Rust 站点管理」里选好 RustPan 安装包，填域名和管理员密码就能建站。保留默认设置，管理器会自动新建网盘专用数据库、设置反向代理并申请免费 HTTPS 证书。RustPan 会创建数据表、站点密钥和管理员账号。
+搭建 RustPan，先准备一台能运行宝塔的 Linux 服务器和一个空闲域名。如果你已经用宝塔搭过 WordPress，服务器的空间和带宽也够用，可以沿用这台机器。网盘使用独立的网站和数据库，博客照常运行。
 
-**第一次安装先看动图。** 演示使用[白云宝塔 Rust 站点管理插件 3.0.0](https://github.com/touensan/baiyun-bt-rustsite)、实际安装包的识别结果和示例面板数据。域名和证书操作为演示，网盘截图来自隔离测试站。[已有旧版网站请看升级说明](#8-日常管理与备份)。
+[已有服务器，检查宝塔环境](#检查宝塔和域名) · [已装管理器，去应用市场](#3-在应用市场找到-rustpan) · [已有网盘，查看升级说明](#8-日常管理与备份)
 
-![从快捷安装到打开运营后台的演示](screenshots/baota-install.gif)
+## 1. 准备一台服务器
 
-## 1. 准备域名和服务器
+**还没有服务器的话，我们首推[雨云](https://www.rainyun.com/awa_?s=rustpan)。** 对第一次搭网盘的站长来说，最方便的是买服务器时就能选预装宝塔。等机器开好，直接从雨云控制台进面板，就可以接着往下装网盘。
 
-- **域名**　在域名服务商给 `pan` 添加 A 记录，指向服务器公网 IPv4。已有博客可以继续用原来的域名，给网盘另选空闲子域名。放行 80、443 端口。**先别到宝塔「网站」里建同名站点。**
-- **面板**　用宝塔 Linux 面板 13.x 主账号登录，服务器架构选 x86_64（也叫 AMD64），系统使用 systemd。到「软件商店 → 已安装」确认 Nginx 和本机 MySQL 都在运行。不需要安装 Rust、Node.js、PHP 或 Redis，也不用打开面板 API。
-- **数据库**　快捷安装要求本机 MySQL、端口 `3306` 和 InnoDB。管理器支持 8.4、8.0 和自 5.7.43 起的 5.7，RustPan 本次用 5.7.43 验证。MariaDB 和远程库不适用。无需提前建库，请保留原来 WordPress 的库和账号。
-- **磁盘**　先看宝塔首页，建议网站和数据库所在分区各留至少 25 GiB 空闲，剩余空间和 inode 均超过 10%。本地上传还会预留 20 GiB 和约两倍待上传文件的空间。离线语音识别会用到 CPU 和内存。
+[![在雨云开通服务器，RustPan 专属邀请码 awa](assets/rainyun-offer.png)](https://www.rainyun.com/awa_?s=rustpan)
 
-## 2. 下载并导入管理器
+**先领券，再下单。** [通过 RustPan 专属入口注册雨云](https://www.rainyun.com/awa_?s=rustpan)（推广链接），邀请码 **`awa`**。按[雨云的领券规则](https://www.rainyun.com/docs/platform/reward/agent)，注册未满 3 个月的用户绑定微信后可领取新人首月五折券。下单时核对优惠后的价格和续费价格，适用产品以结算页为准。
 
-| 下载文件 | 在哪里使用 |
-| --- | --- |
-| [rustsite.zip](https://github.com/touensan/baiyun-bt-rustsite/releases/download/v3.0.0/rustsite.zip) | 管理器。在宝塔「软件商店 → 第三方应用 → 导入插件」上传。已安装 3.0.0 或兼容新版可跳过 |
-| [rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip) | 网盘安装包，约 150 MB。留到下一步，在管理器的「快捷安装」里上传 |
+### 在雨云怎么选
 
-两个文件都保留 ZIP 格式，**不用解压**。如果在 [GitHub 发布页](https://github.com/touensan/RustPan/releases/latest) 自行下载，选 Assets 里的网盘 ZIP。不要选 `Source code`。原来装过 2.x 管理器的站长，先备份网站、数据库和插件配置，保留旧插件包，再按[管理器说明](https://github.com/touensan/baiyun-bt-rustsite#手动安装)单独升级。
+1. **选云服务器。** 在雨云控制台选择「云服务器 RCS」。建议选带独立公网 IPv4 的机型，后面绑定域名和申请证书会方便些。
+2. **选系统和面板。** 选 Linux x86_64（也叫 AMD64），在预装软件里选宝塔面板。RustPan 成品包适用于使用 systemd 的 Linux 服务器。
+3. **按网盘用途选硬盘和带宽。** 如果要在本机存 100 GiB 的文件，除系统、面板和数据库占用外，还要留出这 100 GiB 和运行所需的空闲空间。做下载站时也要算流量，例如一份 1 GB 的安装包被完整下载 1,000 次，就会传出约 1 TB 数据。
+4. **进入宝塔。** 等状态变为「运行中」，记下服务器的公网 IPv4。预装了宝塔的机器，可以在服务器管理页点「管理面板」进入宝塔。[雨云官方操作图解](https://www.rainyun.com/docs/products/rcs/buy/start)
 
-## 3. 在管理器里选择网盘 ZIP
+### 检查宝塔和域名
 
-打开「软件商店 → 已安装」，点「Rust 站点管理」旁边的「设置」，在项目列表上方点 **快捷安装**。即使应用市场列表里没有 RustPan，也可以直接从这里安装。
+- **软件商店**　用宝塔 Linux 面板 13.x 主账号登录，打开「软件商店 → 已安装」，确认 Nginx 和本机 MySQL 都在运行。安装 RustPan 成品包无需 Rust、Node.js、PHP 或 Redis，也不用开启面板 API。
+- **域名**　在域名服务商给 `pan` 添加 A 记录，指向服务器公网 IPv4。假设博客是 `example.com`，网盘就用 `pan.example.com`。放行 80、443 端口。**先别到宝塔「网站」里建同名站点**，这一步由管理器完成。
+- **数据库**　使用本机 3306 端口和 InnoDB。管理器支持 MySQL 8.4、8.0 和自 5.7.43 起的 5.7，RustPan 本次用 5.7.43 验证。MariaDB 和远程库不适用。无需提前建库，请保留 WordPress 原来的数据库和账号。
+- **剩余空间**　在宝塔首页查看磁盘。建议网站和数据库所在分区各留至少 25 GiB 空闲，剩余空间和 inode 均超过 10%。本地上传会预留 20 GiB 和约两倍待上传文件的空间。离线语音识别也会用到 CPU 和内存。
 
-![在项目列表上方点快捷安装](screenshots/panel-start.png)
+## 2. 安装 Rust 站点管理器
 
-点「选择 ZIP 文件」，选中刚下载的 **`rustpan-linux-x86_64.zip`**。等上传完成，管理器会根据清单选择主程序，RustPan 会自行加载语音组件。无需选运行文件或填写环境变量。
+下载 [rustsite.zip（管理器 3.0.1）](https://github.com/touensan/baiyun-bt-rustsite/releases/download/v3.0.1/rustsite.zip)，在宝塔「软件商店 → 第三方应用 → 导入插件」上传。**不要解压**。确认插件名称为「Rust 站点管理」后完成安装。
 
-![选择 RustPan 成品 ZIP](screenshots/panel-zip.png)
+- 已装 **3.0.1 或兼容新版**，直接进入下一步。
+- 已装 **3.0.0**，可以[直接下载网盘 ZIP](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)，在项目列表点「快捷安装 → 选择 ZIP 文件」，然后[填写安装表单](#4-填域名和管理员密码)。要在应用市场看到 RustPan，请先升级管理器。
+- 已装 **2.x**，先备份网站、数据库和插件配置，保留旧插件包，再按[管理器说明](https://github.com/touensan/baiyun-bt-rustsite#手动安装)单独升级。
+
+## 3. 在应用市场找到 RustPan
+
+打开「软件商店 → 已安装」，点「Rust 站点管理」旁边的「设置」，在项目列表上方点 **应用市场**。
+
+![在项目列表上方打开应用市场](screenshots/panel-start.png)
+
+找到 **RustPan · 外链网盘**，点卡片里的「下载应用包」。在 GitHub 发布页的 Assets 下选 **[rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)**，约 150 MB。不要选 `Source code`。
+
+![在 RustPan 卡片中找到下载应用包和导入安装](screenshots/panel-market.png)
+
+回到刚才的 RustPan 卡片，点「导入安装 → 选择 ZIP 文件」，选中下载的网盘 ZIP。管理器会自动识别程序。上一步的 `rustsite.zip` 只供宝塔导入插件，这里请选择 **`rustpan-linux-x86_64.zip`**。
+
+![原样上传 RustPan 成品 ZIP](screenshots/panel-zip.png)
+
+**看一遍完整操作。** 动图和管理器截图来自[白云宝塔 Rust 站点管理器 3.0.1](https://github.com/touensan/baiyun-bt-rustsite)，使用实际应用目录、网盘安装包识别结果和示例面板数据。域名和证书操作为演示，网盘截图来自隔离测试站。
+
+![从应用市场下载、导入到打开运营后台的演示](screenshots/baota-install.gif)
 
 ## 4. 填域名和管理员密码
 
@@ -101,7 +121,7 @@ ZIP 里已包含 CPU 版 whisper.cpp 和多语言 Whisper base 模型。正常�
 
 | 现象 | 先检查 |
 | --- | --- |
-| 找不到「快捷安装」 | 检查管理器是否已升级到 3.0.0 或兼容新版。刷新宝塔面板后重新打开设置 |
+| 市场里找不到 RustPan | 3.0.0 可用「快捷安装」直接导入。管理器从 3.0.1 起内置 RustPan 市场条目，升级后请刷新宝塔再打开设置 |
 | 提示没有快捷安装声明、入口或架构错误 | 选择 RustPan v0.1.1 起的 Linux x86_64 成品 ZIP，确认没有选成旧版、源码包或管理器 ZIP |
 | 提示域名被占用 | 另选空闲子域名，保留正在运行的博客 |
 | 连接 MySQL 失败 | 检查本机 MySQL 的版本、端口、运行状态和面板管理权限。若已提示保留新库，先查站点列表和数据库，别重复建库 |
