@@ -141,8 +141,15 @@ pub fn ids(s: &str) -> Result<Vec<Value>> {
     Ok(out)
 }
 
-pub async fn initialize(pool: &MySqlPool, password: String, key_id: Option<String>) -> Result<()> {
-    crate::auth::validate_password(&password)?;
+pub enum InitialAdmin {
+    Password(String),
+    RustSiteHash(String),
+}
+
+pub async fn initialize(pool: &MySqlPool, admin: InitialAdmin, key_id: Option<String>) -> Result<()> {
+    if let InitialAdmin::Password(password) = &admin {
+        crate::auth::validate_password(password)?;
+    }
     let mut guard=pool.acquire().await?;
     guard.close_on_drop();
     let lock = sqlx::query_scalar::<_, i64>("SELECT GET_LOCK(SHA2(CONCAT('rustpan:', DATABASE()),256),10)")
@@ -168,7 +175,18 @@ pub async fn initialize(pool: &MySqlPool, password: String, key_id: Option<Strin
     // upstream administrative example grants after the migration removed them.
     let mut seed: Value =
         serde_json::from_str(include_str!("../database/seed.json")).expect("bundled seed");
-    let hash = crate::auth::hash_password(password).await?;
+    let hash = match admin {
+        InitialAdmin::Password(password) => crate::auth::hash_password(password).await?,
+        InitialAdmin::RustSiteHash(hash) => {
+            // Only consume the staged hash if the administrator and site marker commit too.
+            let removed = sqlx::query("DELETE FROM rustpan_bootstrap WHERE key_id=? AND password_hash=?")
+                .bind(&key_id).bind(&hash).execute(&mut *tx).await?;
+            if removed.rows_affected() != 1 {
+                return Err(AppError::bad("安装信息已变更，已停止创建管理员"));
+            }
+            hash
+        }
+    };
     seed["sys_user"][0]["password"] = json!(hash);
     for (table, rows) in seed.as_object().unwrap() {
         for r in rows.as_array().unwrap() {

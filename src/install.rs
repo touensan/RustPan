@@ -41,7 +41,7 @@ fn key_file(new_db: bool) -> Result<[u8;32]> {
     let fail=||AppError::bad("无法读取匹配的站点密钥，请检查 DATA_DIR 权限并从同站备份恢复 site.key");
     fs::create_dir_all(&dir).map_err(|_| fail())?;
     let name=dir.join("site.key");
-    if new_db && !name.exists() {
+    if new_db {
         let temp=dir.join(format!(".key-{}",auth::random_hex(16)));
         let mut file=fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temp).map_err(|_|fail())?;
         let result=file.write_all(auth::random_hex(32).as_bytes()).and_then(|_|file.sync_all()).and_then(|_|fs::hard_link(&temp,&name));
@@ -52,29 +52,79 @@ fn key_file(new_db: bool) -> Result<[u8;32]> {
     hex::decode(text.trim()).map_err(|_|fail())?.try_into().map_err(|_|fail())
 }
 
-// Require both an empty schema and a fresh data directory. Never adopt another
-// site's database, recreate a missing key, or reset the password on restart.
-pub async fn prepare(pool:&MySqlPool,socket:Option<&std::net::TcpListener>) -> Result<[u8;32]> {
-    let count:i64=sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()").fetch_one(pool).await?;
-    if count==0 {
-        let socket=socket.ok_or_else(||AppError::bad("请先启动站点完成安装"))?;
-        let password=required("ADMIN_INITIAL_PASSWORD")?;
+// RustSite 3 discards firstBoot fields and restarts the process as soon as its
+// first probe succeeds. Commit only a bound bcrypt hash before that probe.
+// DDL and seeding must wait for the second process, which has no password.
+const SETUP_PASSWORD: &str = "RUSTPAN_SETUP_PASSWORD";
+
+pub async fn prepare(pool: &MySqlPool, socket: Option<&std::net::TcpListener>) -> Result<[u8; 32]> {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"
+    ).fetch_one(pool).await?;
+    let quick = std::env::var_os(SETUP_PASSWORD).is_some();
+    let serving = || socket.ok_or_else(|| AppError::bad("请先启动站点完成安装"));
+    if count == 0 {
+        let socket = serving()?;
+        let password = required(if quick { SETUP_PASSWORD } else { "ADMIN_INITIAL_PASSWORD" })?;
         auth::validate_password(&password)?;
-        if password==required("RUSTPAN_DB_PASSWORD")? {return Err(AppError::bad("管理员密码与数据库密码必须不同"));}
+        if password == required("RUSTPAN_DB_PASSWORD")? {
+            return Err(AppError::bad("管理员密码与数据库密码必须不同"));
+        }
         if state().join("site.key").exists() || state().join("pan").exists() {
             return Err(AppError::bad("数据目录已有站点，但数据库为空。请核对库名或恢复同站备份"));
         }
-        let key=key_file(true)?;
-        initialize(pool,password,key,socket).await?;
+        let key = key_file(true)?;
+        let key_id = hex::encode(Sha256::digest(key));
+        if quick {
+            let hash = auth::hash_password(password).await?;
+            sqlx::query("CREATE TABLE rustpan_bootstrap (
+                key_id CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+                password_hash VARBINARY(60) NOT NULL
+            ) ENGINE=InnoDB").execute(pool).await?;
+            sqlx::query("INSERT INTO rustpan_bootstrap (key_id,password_hash) VALUES (?,?)")
+                .bind(key_id).bind(hash).execute(pool).await?;
+            println!("已准备好管理员账号，等待 Rust 站点管理器移除初始密码并重启。");
+            return progress(socket, std::future::pending()).await;
+        }
+        let admin = db::InitialAdmin::Password(password);
+        progress(socket, db::initialize(pool, admin, Some(key_id))).await?;
         println!("RustPan 初始化完成，请登录 admin 后移除 ADMIN_INITIAL_PASSWORD。");
-        return Ok(key)
+        return Ok(key);
     }
-    let exists:i64=sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='rustpan_installation'").fetch_one(pool).await?;
-    if exists!=1 {return Err(AppError::bad("数据库非空且不是已安装的 RustPan，请选择独立空库。未覆盖现有数据"));}
-    let key=key_file(false)?;
-    let saved:Option<String>=sqlx::query_scalar("SELECT key_id FROM rustpan_installation WHERE id=1").fetch_optional(pool).await?;
-    if saved!=Some(hex::encode(Sha256::digest(key))) {return Err(AppError::bad("数据库与站点密钥不匹配，或初始化未完成。请恢复配套的数据库与 site.key"));}
-    sqlx::migrate!().run(pool).await.map_err(|e|{tracing::error!("migration failed: {e}");AppError::bad("数据库迁移失败，请检查备份和运行日志")})?;
+
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT CAST(table_name AS CHAR CHARACTER SET utf8mb4) FROM information_schema.tables WHERE table_schema=DATABASE()
+         AND table_name IN ('rustpan_installation','rustpan_bootstrap')"
+    ).fetch_all(pool).await?;
+    if quick || tables.is_empty() {
+        return Err(AppError::bad("数据库非空，快捷安装需要独立空库。未覆盖现有数据"));
+    }
+    let key = key_file(false)?;
+    let key_id = hex::encode(Sha256::digest(key));
+    let mismatch = || AppError::bad("数据库与站点密钥不匹配，或初始化未完成。请恢复配套的数据库与 site.key");
+    if tables.iter().any(|name| name == "rustpan_installation") {
+        let saved: Option<String> = sqlx::query_scalar("SELECT key_id FROM rustpan_installation WHERE id=1")
+            .fetch_optional(pool).await?;
+        if let Some(saved) = saved {
+            if saved != key_id { return Err(mismatch()); }
+            sqlx::migrate!().run(pool).await.map_err(|e| {
+                tracing::error!("migration failed: {e}");
+                AppError::bad("数据库迁移失败，请检查备份和运行日志")
+            })?;
+            return Ok(key);
+        }
+    }
+    // A restart while migrating may already have created rustpan_installation.
+    // Only the matching pending database and site.key can resume initialization.
+    if !tables.iter().any(|name| name == "rustpan_bootstrap") {
+        return Err(mismatch());
+    }
+    let bytes: Vec<u8> = sqlx::query_scalar("SELECT password_hash FROM rustpan_bootstrap WHERE key_id=?")
+        .bind(&key_id).fetch_optional(pool).await?.ok_or_else(mismatch)?;
+    let hash = String::from_utf8(bytes).map_err(|_| mismatch())?;
+    let admin = db::InitialAdmin::RustSiteHash(hash);
+    progress(serving()?, db::initialize(pool, admin, Some(key_id))).await?;
+    println!("RustPan 快捷安装完成，请使用 admin 登录。");
     Ok(key)
 }
 
@@ -114,7 +164,10 @@ pub fn audio() -> Result<()> {
 // The panel allows 10 seconds for a process to answer. Only expose a read-only
 // progress page during first installation. Keep /api/health unavailable until
 // the database migrations, credentials and application routes are ready.
-async fn initialize(pool:&MySqlPool,password:String,key:[u8;32],socket:&std::net::TcpListener)->Result<()> {
+async fn progress<T>(
+    socket: &std::net::TcpListener,
+    work: impl Future<Output = Result<T>>,
+) -> Result<T> {
     use axum::{Router, routing::get, response::Html, http::{StatusCode,header}};
     let listener=socket.try_clone().and_then(tokio::net::TcpListener::from_std)
         .map_err(|_|AppError::bad("无法打开安装进度页"))?;
@@ -124,7 +177,7 @@ async fn initialize(pool:&MySqlPool,password:String,key:[u8;32],socket:&std::net
         .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(header::CONNECTION,header::HeaderValue::from_static("close")))
         .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(header::CACHE_CONTROL,header::HeaderValue::from_static("no-store")));
     tokio::select!{
-        result=db::initialize(pool,password,Some(hex::encode(Sha256::digest(key))))=>result,
+        result=work=>result,
         _=axum::serve(listener,installing)=>Err(AppError::bad("安装进度服务退出")),
     }
 }

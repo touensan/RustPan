@@ -1,1 +1,28 @@
-{"entry":"rustpan","version":"0.1.0","health":"/health/live","args":[]}
+{
+  "entry": "rustpan",
+  "version": "0.1.1",
+  "health": "/health/live",
+  "app": {
+    "schema": 1,
+    "id": "rustpan",
+    "name": "白云Rust外链网盘（RustPan）",
+    "minManager": "3.0.0",
+    "access": "website",
+    "originEnv": "APP_URL",
+    "mysql": {
+      "port": "RUSTPAN_DB_PORT",
+      "name": "RUSTPAN_DB_NAME",
+      "user": "RUSTPAN_DB_USER",
+      "password": "RUSTPAN_DB_PASSWORD"
+    },
+    "fields": [
+      {
+        "env": "RUSTPAN_SETUP_PASSWORD",
+        "label": "admin 密码（最多 72 字节）",
+        "type": "password",
+        "firstBoot": true
+      }
+    ],
+    "adminPath": "/admin/login"
+  }
+}

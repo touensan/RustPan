@@ -6,7 +6,7 @@
 
 - `src/` 包含 Rust 服务、访问控制、文件存储和审核。`database/` 是初始化结构与空白站点种子。`migrations/` 为 SQLx 迁移，编号允许不连续。
 - `frontend/` 的管理页面在 `/admin/`，门户资源在 `/portal/`。两次构建共用一个输出目录，先构建后台再构建门户。
-- `deploy/rustsite.json` 指定主程序和存活检查路径。`deploy/package.py` 从明确的输入生成标准 ZIP 和 SHA-256 清单。
+- `deploy/rustsite.json` 按 [Rust 站点管理器安装规范 1](https://github.com/touensan/baiyun-bt-rustsite/blob/main/QUICKSTART.md) 声明程序入口、存活检查、数据库映射和首次安装表单。`deploy/package.py` 从明确的输入生成标准 ZIP 和 SHA-256 清单。
 - `tools/` 放置可选的声音分类、转录与实验工具。普通安装只用 ZIP 中的本机 Whisper，无需运行这些服务或另装模型。
 
 本版使用 Linux x86_64、Rust 1.98.1、musl-gcc、Node.js 22、npm 和 Python 3。依赖版本由 `Cargo.lock` 与 `frontend/package-lock.json` 固定。准备包含 C 编译器和 musl 工具链的构建环境，进入仓库根目录执行。
@@ -64,6 +64,14 @@ python3 deploy/package.py \
 ```
 
 输出 `dist/rustpan-linux-x86_64.zip` 和 `dist/SHA256SUMS`。启动后 `/health/live` 在初次建表期间返回 202，正常运行返回 200。只有 `/api/health` 返回 200 且 `data.status` 为 `ok`，才可进行业务操作。首次验证请用隔离空库和全新的数据目录。
+
+## 验证快捷安装
+
+保持应用 ID `rustpan`、数据库映射和地址变量稳定，发布时将安装清单和 Cargo 版本同步升高。将成品 ZIP 从管理器 3.0.0 或兼容新版的「快捷安装」导入。仓库源码还需要前端和语音组件，不能直接用 GitHub 源码压缩包安装。
+
+1. 选择自动建库，确认只需填写域名和管理员密码。管理器注入 `APP_URL`、数据库配置、监听地址和数据目录。首次启动才提供 `RUSTPAN_SETUP_PASSWORD`，不要手工设置或保留它。
+2. 首个进程只在专用空库写入与 `site.key` 配对的 bcrypt 哈希，写入成功后才让存活检查通过。管理器随即移除初始密码并重启。第二个进程执行迁移，创建管理员和清除临时哈希在同一事务提交。两个阶段都仅提供安装进度与存活检查。
+3. 验证登录页、上传和下载，重启后再次验证原密码和文件。确认初始密码没有保存在环境变量中。错误的站点密钥、非空的其他项目库都必须拒绝启动。请勿在正式网站上做这些测试。
 
 ## 审核选项
 

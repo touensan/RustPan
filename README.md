@@ -37,20 +37,17 @@
 
 **[通过 RustPan 专属入口注册雨云](https://www.rainyun.com/awa_?s=rustpan)**　邀请码 **`awa`**（推广链接，适用产品和折扣以雨云活动及结算页面为准）。
 
-## 用宝塔安装 RustPan
+## 用宝塔快捷安装 RustPan
 
-准备一个空闲子域名，给网盘单独建一个空的 MySQL 数据库。**先别在宝塔里建同名网站**，插件会自动建站。
+准备一个已解析的空闲域名，在宝塔软件商店启动 Nginx 和本机 MySQL。**保留默认的自动建库选项，只需填写域名和管理员密码。** 管理器会创建独立数据库、配置网站、申请 HTTPS 证书。已有的 WordPress 网站和数据库可以照常使用。
 
-安装包适用于 **Linux x86_64**，包含网页、后台、服务端和离线语音模型。两个 ZIP 都不用解压，也无需安装 Rust、Node.js、PHP 或 Redis。
+1. **安装管理器**　在宝塔 Linux 面板 13.x 打开「软件商店 → 第三方应用 → 导入插件」，上传 [rustsite.zip](https://github.com/touensan/baiyun-bt-rustsite/releases/download/v3.0.0/rustsite.zip)。已安装 3.0.0 或兼容新版可跳过。
+2. **导入网盘**　打开「Rust 站点管理 → 设置 → 快捷安装 → 选择 ZIP 文件」，选中 [rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)。两个 ZIP 都不用解压。
+3. **安装并登录**　填域名和管理员密码，核对来源并勾选确认，点「安装并开启 HTTPS」。完成后点「打开运营后台」，用 **`admin`** 和刚才设置的密码登录。
 
-1. **导入管理插件**　进入宝塔「软件商店 → 第三方应用 → 导入插件」，上传 [白云 Rust 站点管理插件（rustsite.zip）](https://github.com/touensan/baiyun-bt-rustsite/releases/download/v2.6.0/rustsite.zip)。
-2. **上传网盘安装包**　打开「Rust 站点管理」，点「添加站点」，填写域名。选择「上传发布包」，上传 [RustPan 安装包](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)，点「识别程序」。识别出两个程序时，运行文件选 `rustpan`，网站内容选「由 Rust 提供页面与接口」。
-3. **填写配置并启动**　展开「运行参数」，按[图示](docs/baota.md#4-填写五项环境变量)填好站点地址、数据库名、数据库用户名、数据库密码和初始管理员密码。点「创建并启动」，等待程序自动建表。
-4. **开启 HTTPS 并登录**　给域名配好 SSL 证书，打开 `https://你的域名/admin/login`，用 `admin` 和刚设置的管理员密码登录。登录成功后，回到插件里移除 `ADMIN_INITIAL_PASSWORD` 这一行，点「保存并重启」。
+安装包适用于 Linux x86_64，包含网页、后台、服务端和离线语音模型，无需安装 Rust、Node.js、PHP 或 Redis。[环境要求、安装截图与常见问题](docs/baota.md) · [旧版站点与升级说明](docs/baota.md#8-日常管理与备份)
 
-![用白云 Rust 站点管理插件安装 RustPan 的操作动图](docs/screenshots/baota-install.gif)
-
-动图使用插件 2.6.0 的实际界面和示例数据。想对照截图逐项填写，或排查启动、上传问题，请看[分步教程与常见问题](docs/baota.md)。
+![在宝塔 Rust 站点管理器中快捷安装 RustPan，演示使用示例面板数据](docs/screenshots/baota-install.gif)
 
 ## 界面预览
 

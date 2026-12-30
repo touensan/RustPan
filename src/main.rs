@@ -177,7 +177,7 @@ async fn run() -> Result<()> {
         .connect_with(options)
         .await.map_err(|_|AppError::bad("连接 MySQL 失败，请核对本机端口、库名、用户名和密码"))?;
     if cmd == "init" {
-        db::initialize(&pool, env("ADMIN_INITIAL_PASSWORD", ""), None).await?;
+        db::initialize(&pool, db::InitialAdmin::Password(env("ADMIN_INITIAL_PASSWORD", "")), None).await?;
         println!("初始化完成；请从 .env 删除 ADMIN_INITIAL_PASSWORD");
         return Ok(());
     }
