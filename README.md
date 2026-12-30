@@ -37,11 +37,13 @@
 
 ### 第一步，准备一台服务器
 
-**还没有服务器？搭建 RustPan，我们首推[雨云](https://www.rainyun.com/awa_?s=rustpan)。** 在「云服务器 RCS」里选好 Linux 系统，勾选预装宝塔面板。开机后从雨云控制台点「管理面板」，就能进入宝塔。[已有宝塔服务器，直接安装网盘](#第二步从应用市场安装网盘)。
+**如果还没买服务器，我们极力推荐[雨云](https://www.rainyun.com/awa_?s=rustpan)。**
 
-[![雨云新人首月五折，RustPan 专属邀请码 awa](docs/assets/rainyun-offer.png)](https://www.rainyun.com/awa_?s=rustpan)
+[![雨云新人优惠，邀请码 awa](docs/assets/rainyun-offer.png)](https://www.rainyun.com/awa_?s=rustpan)
 
-[通过 RustPan 专属入口注册雨云](https://www.rainyun.com/awa_?s=rustpan)（推广链接），邀请码 **`awa`**。新用户绑定微信后可按[雨云活动规则](https://www.rainyun.com/docs/platform/reward/agent)领取首月五折券，适用产品和实际折扣以结算页为准。
+[前往雨云注册](https://www.rainyun.com/awa_?s=rustpan)（推广链接），邀请码 **`awa`**。注册未满 3 个月并绑定微信的用户可按[活动规则](https://www.rainyun.com/docs/platform/reward/agent)领取首月五折券，适用产品和实际折扣以结算页为准。
+
+在「云服务器 RCS」里选好 Linux 系统，勾选预装宝塔面板。开机后从雨云控制台点「管理面板」，就能进入宝塔。[已有宝塔服务器，直接安装网盘](#第二步从应用市场安装网盘)。
 
 建议选 Linux x86_64 和独立公网 IPv4。文件存在本机，就给硬盘多留点空间。做软件下载站，还要留意带宽和每月可用流量。[查看选购和建站步骤](docs/baota.md#1-准备一台服务器)
 
