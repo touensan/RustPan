@@ -1,6 +1,6 @@
 {
   "entry": "rustpan",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "health": "/health/live",
   "app": {
     "schema": 1,

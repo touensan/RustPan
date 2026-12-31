@@ -25,7 +25,7 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CopyDocument, View } from '@element-plus/icons-vue'
-import { streamKind } from '@/utils/pan-media'
+import { onlineMediaKind } from '@/utils/pan-media'
 import { getPanFileLink, savePanFileLink, mayDownload, type PanFile, type PanFileLink } from '@/api/pan'
 const props = defineProps<{ modelValue: boolean; file: PanFile | null }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean]; saved: [] }>()
@@ -37,7 +37,7 @@ function contentUrl(path: 'v' | 'd') {
   if (!accessible.value || !info.value?.url || !props.file?.fileId || info.value.passwordRequired || info.value.priceCents > 0) return ''
   try { return new URL(`/${path}/${encodeURIComponent(props.file.fileId)}`, info.value.url).toString() } catch { return '' }
 }
-const onlineUrl = computed(() => props.file && streamKind(props.file.extension) ? contentUrl('v') : '')
+const onlineUrl = computed(() => props.file && onlineMediaKind(props.file.extension) ? contentUrl('v') : '')
 const downloadUrl = computed(() => contentUrl('d'))
 const message = (failure: unknown) => failure instanceof Error ? failure.message : '操作失败，请重试'
 async function load() { if (!props.file) return; loading.value = true; error.value = ''; info.value = undefined; try { info.value = await getPanFileLink(props.file.fileId); visibility.value = info.value.visibility } catch (failure) { error.value = message(failure) } finally { loading.value = false } }

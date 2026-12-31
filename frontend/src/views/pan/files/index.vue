@@ -162,7 +162,7 @@ import SecuritySummary from '@/components/SecuritySummary.vue'
 import useUserStore from '@/store/modules/user'
 import { batchPanFiles, cancelPanUpload, completePanUpload, createPanUpload, downloadPanFile, fileStatus, formatFileSize, getPanFiles, getPanQuota, getPanUpload, mayDownload, PanApiError, putPanPart, renamePanFile, type PanFile, type PanFileQuery, type PanQuota, type UploadDelivery, type UploadSession } from '@/api/pan'
 import { formatPanTime } from '@/utils/pan-time'
-import { uploadStreamUrl } from '@/utils/pan-media'
+import { uploadOnlineUrl } from '@/utils/pan-media'
 import { moderationQueueText } from '@/utils/security-status'
 import { fastUploadUrl, transferConfig } from '@/utils/pan-transfer'
 import { errorMessage as moderationError, reviewFilesBatch, type FileReviewAction } from '@/api/pan-moderation'
@@ -410,7 +410,7 @@ async function createWithBudget(file: File, item: UploadItem): Promise<UploadSes
   }
   return createPanUpload(file, maximum, { visibility: item.useDefaultVisibility ? undefined : item.targetVisibility || 'private', extractionCode: item.extractionCode })
 }
-function applyDelivery(item: UploadItem, result: UploadSession | UploadDelivery) { Object.assign(item, { fileId: result.fileId || undefined, securityStatus: result.securityStatus, securitySummary: result.securitySummary, targetVisibility: ('targetVisibility' in result && result.targetVisibility) || item.targetVisibility, visibility: result.visibility, passwordRequired: result.passwordRequired, detailUrl: result.detailUrl, downloadUrl: result.downloadUrl, previewUrl: uploadStreamUrl(item.file.name, result.previewUrl), chargedCents: result.chargedCents }) }
+function applyDelivery(item: UploadItem, result: UploadSession | UploadDelivery) { Object.assign(item, { fileId: result.fileId || undefined, securityStatus: result.securityStatus, securitySummary: result.securitySummary, targetVisibility: ('targetVisibility' in result && result.targetVisibility) || item.targetVisibility, visibility: result.visibility, passwordRequired: result.passwordRequired, detailUrl: result.detailUrl, downloadUrl: result.downloadUrl, previewUrl: uploadOnlineUrl(item.file.name, result.previewUrl), chargedCents: result.chargedCents }) }
 function deliveryStatus(status?: string) { return ({ pending:'待检测',processing:'检测中',manual_review:'可能有风险',normal:'已通过',approved:'已通过',blocked:'未通过' } as Record<string,string>)[status || ''] || '待确认' }
 function visibilityLabel(value?: string) { return ({paused:'已暂停',private:'仅自己可见',hidden:'仅链接访问',public:'公开展示'} as Record<string,string>)[value || ''] || '交付范围待确认' }
 function deliveryText(item: UploadItem) { const lines=[item.file.name,`审核状态：${item.securitySummary?.displayStatus || deliveryStatus(item.securityStatus)}`,`可见性：${visibilityLabel(item.visibility || item.targetVisibility)}`,item.detailUrl ? `详情：${item.detailUrl}` : '']; if(item.previewUrl)lines.push(`预览：${item.previewUrl}`,`HTML：<a href="${item.previewUrl}">${item.file.name}</a>`,`UBB：[url=${item.previewUrl}]${item.file.name}[/url]`);if(item.downloadUrl)lines.push(`下载：${item.downloadUrl}`);return lines.filter(Boolean).join('\n') }

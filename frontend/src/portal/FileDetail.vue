@@ -191,7 +191,7 @@ import PanPurchase from '@/components/PanPurchase/index.vue'
 import SecuritySummary from '@/components/SecuritySummary.vue'
 import type { SecurityQueue } from '@/api/pan'
 import { ElImageViewer, ElMessage, type InputInstance } from 'element-plus'
-import { streamKind } from '@/utils/pan-media'
+import { onlineMediaKind } from '@/utils/pan-media'
 import { ArrowLeft, Document, Download, Loading, View } from '@element-plus/icons-vue'
 import MarkdownPreview from '@/components/MarkdownPreview.vue'
 import { checkContent, dateText, getPublicFile, getPublicStreamUrl, getPublicText, PortalError, safeUrl, sizeText, translatePublicText, unlockFile, type CleanedFile, type PortalSite, type PublicFile } from './api'
@@ -224,9 +224,8 @@ const previewKind = computed(() => {
   if (profile?.kind && ['text', 'image', 'video', 'audio', 'pdf'].includes(profile.kind)) return profile.kind
   const ext = file.value?.extension.toLowerCase()
   if (!ext) return ''
-  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif', 'svg'].includes(ext)) return 'image'
-  const stream = streamKind(ext)
-  if (stream) return stream
+  const media = onlineMediaKind(ext)
+  if (media) return media
   if (ext === 'pdf') return 'pdf'
   if (['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext)) return 'office'
   if (['txt', 'md', 'csv', 'json', 'log', 'yaml', 'yml', 'xml'].includes(ext)) return 'text'
@@ -308,7 +307,7 @@ const fileStatusText = computed(
 )
 const protectedLinks = computed(() => !!file.value && (file.value.passwordRequired || file.value.priceCents > 0))
 const shareable = computed(() => !!file.value && !referenceRestricted.value && !protectedLinks.value && ['public', 'hidden'].includes(file.value.visibility))
-const streaming = computed(() => previewKind.value === 'audio' || previewKind.value === 'video')
+const onlineMedia = computed(() => ['image', 'audio', 'video'].includes(previewKind.value))
 function absoluteUrl(value?: string | null): string {
   const safe = safeUrl(value)
   if (!safe) return ''
@@ -321,14 +320,14 @@ function absoluteUrl(value?: string | null): string {
 const externalLinks = computed(() => {
   if (!file.value || !shareable.value) return []
   const rows: { label: string; value: string }[] = []
-  const previewUrl = streaming.value && absoluteUrl(file.value.previewUrl)
+  const previewUrl = onlineMedia.value && absoluteUrl(file.value.previewUrl)
   const downloadUrl = absoluteUrl(file.value.downloadUrl)
   if (previewUrl) rows.push({ label: '在线链接', value: previewUrl })
   if (downloadUrl) rows.push({ label: '下载链接', value: downloadUrl })
   return rows
 })
 const embedCodes = computed(() => {
-  if (!file.value || !shareable.value || (!streaming.value && previewKind.value !== 'image')) return []
+  if (!file.value || !shareable.value || !onlineMedia.value) return []
   const previewUrl = absoluteUrl(file.value.previewUrl)
   if (!previewUrl) return []
   const name = file.value.name.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')

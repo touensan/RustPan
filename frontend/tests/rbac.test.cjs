@@ -389,17 +389,18 @@ test('moderation reuses inline preview and permits one-click file approval', () 
   assert.match(backend, /MODERATION_FILE_TIMEOUT_SECONDS:u64=1200/)
 })
 
-test('only audio and video uploads share online playback links', () => {
-  const { streamKind, uploadStreamUrl } = source('utils/pan-media.ts')
+test('images and playable media share online links', () => {
+  const { onlineMediaKind, uploadOnlineUrl } = source('utils/pan-media.ts')
   const url = 'https://cdn.example.com/v/test'
-  assert.equal(streamKind('MP4'), 'video')
-  assert.equal(streamKind('flac'), 'audio')
-  for (const name of ['test.mp4', 'demo.MOV', '录音.1.m4a', 'test.opus']) {
-    assert.equal(uploadStreamUrl(name, url), url)
-    assert.equal(uploadStreamUrl(name, null), null)
+  assert.equal(onlineMediaKind('MP4'), 'video')
+  assert.equal(onlineMediaKind('flac'), 'audio')
+  assert.equal(onlineMediaKind('PNG'), 'image')
+  for (const name of ['test.mp4', 'demo.MOV', '录音.1.m4a', 'test.opus', 'test.PNG', 'a.jpg', 'a.jpeg', 'a.webp', 'a.gif', 'a.bmp', 'a.avif', 'a.svg']) {
+    assert.equal(uploadOnlineUrl(name, url), url)
+    assert.equal(uploadOnlineUrl(name, null), null)
   }
-  for (const name of ['test.apk', 'test.png', 'test.pdf', 'test.md', 'test.pptx', 'demo.mp4.zip', 'mp3', 'README']) {
-    assert.equal(uploadStreamUrl(name, url), null)
+  for (const name of ['test.apk', 'test.png.exe', 'test.pdf', 'test.md', 'test.pptx', 'demo.mp4.zip', 'mp3', 'README']) {
+    assert.equal(uploadOnlineUrl(name, url), null)
   }
 })
 
