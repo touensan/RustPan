@@ -176,11 +176,13 @@ fn limited_text(i: &Input, key: &str, max: usize) -> Result<String> {
     if s.chars().count()>max || s.contains('\0') { return Err(AppError::bad("字段内容过长或格式无效")); }
     Ok(s)
 }
-fn rate(app: &App, i: &Input, kind: &str, subject: &str, captcha: bool) -> Result<()> {
+async fn rate(app: &App, i: &Input, kind: &str, subject: &str, captcha: bool) -> Result<()> {
+    {
     let mut gates=app.gates.lock().unwrap();
     gates.rate(format!("pan:{kind}:ip:{}",i.ip),40)?;
     gates.rate(format!("pan:{kind}:subject:{}",auth::token_hash(subject)),10)?;
-    if captcha && app.captcha { gates.consume(&i.s("uuid"),&i.s("code"))?; }
+    }
+    if captcha && app.captcha { auth::consume(app,&i.s("uuid"),&i.s("code")).await?; }
     Ok(())
 }
 fn login_allowed(cfg: &Value, registering: bool, oauth: bool) -> Result<()> {
@@ -282,7 +284,7 @@ pub async fn public_api(app: &App,i: &Input) -> Result<Option<Response>> {
             let cfg=settings(app,"auth",false).await?;
             let account=i.s("username").trim().to_lowercase();
             if account.is_empty() || account.len()>191 { return Err(AppError::bad("请输入用户名或邮箱")); }
-            rate(app,i,"login",&account,true)?;
+            rate(app,i,"login",&account,true).await?;
             let user=if account.contains('@') { verified_user(app,&email(&account)?).await? } else {auth::login_user(app,&account).await?};
             // Site member login switches must not lock out the bootstrap operator.
             if db::num(&user["userId"])!=1 {login_allowed(&cfg,false,false)?;}
@@ -297,7 +299,7 @@ pub async fn public_api(app: &App,i: &Input) -> Result<Option<Response>> {
             let address=email(&i.s("email"))?; let purpose=i.s("purpose");
             if !["register","reset"].contains(&purpose.as_str()) {return Err(AppError::bad("验证用途无效"));}
             login_allowed(&settings(app,"auth",false).await?,purpose=="register",false)?;
-            rate(app,i,"email-send",&address,true)?;
+            rate(app,i,"email-send",&address,true).await?;
             if purpose=="reset" {
                 let user=verified_user(app,&address).await?;
                 if !user.is_null(){queue_code(app,&address,&purpose,db::num(&user["userId"])).await?;}
@@ -307,7 +309,7 @@ pub async fn public_api(app: &App,i: &Input) -> Result<Option<Response>> {
         ("POST","pan/auth/register") | ("POST","register") => {
             login_allowed(&settings(app,"auth",false).await?,true,false)?;
             let address=email(&i.s("email"))?; let name=username(&i.s("username"))?;
-            rate(app,i,"register",&address,false)?;
+            rate(app,i,"register",&address,false).await?;
             let password=hash_password(app,i.s("password")).await?;
             let mut tx=app.pool.begin().await?;
             let challenge=check_code(&mut tx,app,&address,"register",0,&i.s("emailCode")).await?;
@@ -323,7 +325,7 @@ pub async fn public_api(app: &App,i: &Input) -> Result<Option<Response>> {
         }
         ("POST","pan/auth/reset-password") => {
             login_allowed(&settings(app,"auth",false).await?,false,false)?;
-            let address=email(&i.s("email"))?;rate(app,i,"reset",&address,false)?;
+            let address=email(&i.s("email"))?;rate(app,i,"reset",&address,false).await?;
             let user=verified_user(app,&address).await?;
             if user.is_null(){return Err(bad_code());}
             let uid=db::num(&user["userId"]);let password=hash_password(app,i.s("password")).await?;
@@ -339,7 +341,7 @@ pub async fn public_api(app: &App,i: &Input) -> Result<Option<Response>> {
         ("POST","pan/auth/oauth/start") => oauth_start(app,i).await?,
         ("GET","pan/auth/oauth/callback") => oauth_callback(app,i).await?,
         ("POST","pan/auth/oauth/exchange") => {
-            rate(app,i,"oauth-exchange",&i.ip,false)?;
+            rate(app,i,"oauth-exchange",&i.ip,false).await?;
             let code=i.s("exchangeCode");if code.len()!=64{return Err(AppError::bad("登录兑换码无效"));}
             let mut tx=app.pool.begin().await?;
             let row=db::query("SELECT user_id,state_hash FROM pan_oauth_state WHERE exchange_hash=? AND state_hash=? AND expires_at>NOW() AND user_id IS NOT NULL FOR UPDATE",&[json!(auth::token_hash(&code)),json!(auth::token_hash(&cookie(i)))]).fetch_optional(&mut *tx).await?.map(db::row).transpose()?.unwrap_or(Value::Null);
@@ -405,7 +407,7 @@ pub async fn handle(app: &App,a: &Actor,i: &Input) -> Result<Option<Response>> {
             tx.commit().await?;reply(ok())
         }
         ("POST","pan/account/password")=>{
-            rate(app,i,"password",&a.id().to_string(),false)?;
+            rate(app,i,"password",&a.id().to_string(),false).await?;
             if !auth::verify(app,i.s("oldPassword"),db::scalar(&a.user["password"])).await?{return Err(AppError::bad("当前密码错误"));}
             let hash=hash_password(app,i.s("newPassword")).await?;
             let mut tx=app.pool.begin().await?;
@@ -417,11 +419,11 @@ pub async fn handle(app: &App,a: &Actor,i: &Input) -> Result<Option<Response>> {
             let purpose=i.s("purpose");if !["change_old","change_new"].contains(&purpose.as_str()){return Err(AppError::bad("验证用途无效"));}
             let p=profile(app,a).await?;
             let address=if purpose=="change_old"{email(&db::scalar(&p["email"]))?}else{email(&i.s("email"))?};
-            rate(app,i,"email-send",&address,false)?;
+            rate(app,i,"email-send",&address,false).await?;
             queue_code(app,&address,&purpose,a.id()).await?;reply(json!({"code":200,"msg":"验证码已加入发送队列"}))
         }
         ("POST","pan/account/email")=>{
-            let address=email(&i.s("email"))?;rate(app,i,"email-bind",&a.id().to_string(),false)?;
+            let address=email(&i.s("email"))?;rate(app,i,"email-bind",&a.id().to_string(),false).await?;
             let mut tx=app.pool.begin().await?;
             db::query("INSERT IGNORE INTO pan_account_profile (user_id) VALUES (?)",&[json!(a.id())]).execute(&mut *tx).await?;
             let p=db::row(db::query("SELECT email,email_verified FROM pan_account_profile WHERE user_id=? FOR UPDATE",&[json!(a.id())]).fetch_one(&mut *tx).await?)?;
@@ -538,7 +540,7 @@ async fn oauth_start(app: &App,i: &Input) -> Result<Response> {
 }
 async fn oauth_start_for(app: &App,i: &Input,actor: Option<&Actor>) -> Result<Response> {
     let cfg=settings(app,"auth",false).await?;login_allowed(&cfg,false,true)?;
-    let provider=oauth_provider(i,&cfg)?;rate(app,i,"oauth-start",&i.ip,false)?;
+    let provider=oauth_provider(i,&cfg)?;rate(app,i,"oauth-start",&i.ip,false).await?;
     let state=auth::random_hex(32);
     let resp=oauth_request(&cfg,&[("act","login".into()),("appid",db::scalar(&cfg["appId"])),("appkey",db::scalar(&cfg["appKey"])),("type",provider.clone()),("redirect_uri",format!("{}/api/pan/auth/oauth/callback",app.url)),("state",state.clone())]).await?;
     let url=db::scalar(&resp["url"]);remote_url(&url)?;
@@ -595,7 +597,7 @@ async fn oauth_callback(app: &App,i: &Input) -> Result<Response> {
 }
 
 async fn oauth_unlink(app: &App,a: &Actor,i: &Input,provider: &str) -> Result<Response> {
-    rate(app,i,"oauth-unlink",&a.id().to_string(),false)?;
+    rate(app,i,"oauth-unlink",&a.id().to_string(),false).await?;
     let cfg=settings(app,"auth",false).await?;
     let mut tx=app.pool.begin().await?;
     db::query("SELECT user_id FROM sys_user WHERE user_id=? FOR UPDATE",&[json!(a.id())]).fetch_one(&mut *tx).await?;
@@ -633,12 +635,11 @@ async fn mail_tick(app: &App) -> Result<()> {
     Ok(())
 }
 pub fn start(app: App) {
-    tokio::spawn(async move{
+    crate::drain::spawn(async move{
         let mut interval=tokio::time::interval(Duration::from_secs(2));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut ticks=0u64;
-        loop{
-            interval.tick().await;ticks+=1;
+        while crate::drain::tick(&mut interval).await {ticks+=1;
             if mail_tick(&app).await.is_err(){tracing::warn!("RustPan mail queue tick failed; details redacted");}
             if ticks%300==0{
                 for sql in ["DELETE FROM pan_email_challenge WHERE expires_at<DATE_SUB(NOW(),INTERVAL 1 DAY) LIMIT 500","DELETE FROM pan_oauth_state WHERE expires_at<NOW() LIMIT 500","DELETE FROM pan_mail_outbox WHERE status IN ('sent','failed') AND created_at<DATE_SUB(NOW(),INTERVAL 7 DAY) LIMIT 500"]{

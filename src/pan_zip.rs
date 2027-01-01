@@ -86,17 +86,35 @@ async fn create_job(app:&App,a:Option<&auth::Actor>,shared:Option<&Share>,files:
 async fn status(State(app):State<App>,Path(id):Path<String>,headers:HeaderMap)->Result<Json<Value>>{let mut j=job(&app,&id).await?;access(&app,&j,&headers,"pan:zip:list").await?;if j.expires_at<=Utc::now().naive_utc()&&!matches!(j.status.as_str(),"canceled"|"failed"){j.status="expired".into();}Ok(Json(data(view(&j))))}
 async fn cancel(State(app):State<App>,Path(id):Path<String>,headers:HeaderMap)->Result<Json<Value>>{let j=job(&app,&id).await?;access(&app,&j,&headers,"pan:zip:create").await?;sqlx::query("UPDATE pan_zip_jobs SET status='canceled',error='用户取消打包' WHERE job_id=? AND status IN('queued','processing','completed')").bind(&id).execute(&app.pool).await?;cleanup_job(&app,&id).await?;Ok(Json(data(json!({"jobId":id,"status":"canceled"}))))}
 
-pub fn start(app:App){tokio::spawn(async move{loop{if let Err(e)=process_once(&app).await{tracing::warn!(message=%e.1,"zip worker iteration deferred");}tokio::time::sleep(Duration::from_secs(3)).await;}});}
+pub fn start(app:App){crate::drain::spawn(async move{while !crate::drain::stopping(){if let Err(e)=process_once(&app).await{tracing::warn!(message=%e.1,"zip worker iteration deferred");}if !crate::drain::pause(3).await { break; }}});}
 struct WorkerLease{app:App,token:String}
 impl Drop for WorkerLease{fn drop(&mut self){let app=self.app.clone();let token=self.token.clone();tokio::spawn(async move{let _=sqlx::query("UPDATE pan_zip_budget SET lease_token=NULL,lease_until=NULL WHERE budget_id=1 AND lease_token=?").bind(token).execute(&app.pool).await;});}}
 async fn process_once(app:&App)->Result<()>{
  let token=auth::random_hex(16);if sqlx::query("UPDATE pan_zip_budget SET lease_token=?,lease_until=DATE_ADD(NOW(),INTERVAL 45 MINUTE) WHERE budget_id=1 AND (lease_token IS NULL OR lease_until<NOW())").bind(&token).execute(&app.pool).await?.rows_affected()!=1{return Ok(());}let _worker=WorkerLease{app:app.clone(),token:token.clone()};
  // Expired writers are failed first; their bytes remain reserved until actual removal.
  sqlx::query("UPDATE pan_zip_jobs SET status='failed',error='打包进程中断，请重新创建任务',lease_token=NULL,lease_until=NULL WHERE status='processing' AND lease_until<NOW()").execute(&app.pool).await?;
- cleanup_once(app,false).await?;let mut tx=app.pool.begin().await?;
+ cleanup_once(app,false).await?;if crate::drain::stopping(){return Ok(())}let mut tx=app.pool.begin().await?;
  let row:Option<Job>=sqlx::query_as("SELECT * FROM pan_zip_jobs WHERE status='queued' AND expires_at>NOW() ORDER BY created_at,job_id LIMIT 1 FOR UPDATE").fetch_optional(&mut *tx).await?;let Some(mut j)=row else{tx.commit().await?;return Ok(())};
  sqlx::query("UPDATE pan_zip_jobs SET status='processing',lease_token=?,lease_until=DATE_ADD(NOW(),INTERVAL 40 MINUTE),progress=1 WHERE job_id=?").bind(&token).bind(&j.job_id).execute(&mut *tx).await?;tx.commit().await?;j.status="processing".into();j.lease_token=Some(token.clone());
  let result=build(app,&j).await;
+ if crate::drain::stopping() && result.is_err(){
+  // build waits for its blocking writer before returning. Only discard files
+  // while this job is still ours and no reader can observe the unpublished ZIP.
+  let mut tx=app.pool.begin().await?;
+  let owned:Option<String>=sqlx::query_scalar("SELECT lease_token FROM pan_zip_jobs WHERE job_id=? AND lease_token=? AND status='processing' FOR UPDATE")
+      .bind(&j.job_id).bind(&token).fetch_optional(&mut *tx).await?;
+  if owned.is_some(){
+   for path in [temporary(&j.job_id),output(&j.job_id)]{
+    match fs::remove_file(path).await{Ok(())=>(),Err(e)if e.kind()==std::io::ErrorKind::NotFound=>(),Err(e)=>return Err(io_error(e))}
+   }
+   sqlx::query("UPDATE pan_zip_jobs SET status='queued',progress=0,lease_token=NULL,lease_until=NULL WHERE job_id=? AND lease_token=?")
+       .bind(&j.job_id).bind(&token).execute(&mut *tx).await?;
+   sqlx::query("UPDATE pan_zip_budget SET lease_token=NULL,lease_until=NULL WHERE budget_id=1 AND lease_token=?").bind(&token).execute(&mut *tx).await?;
+   tx.commit().await?;
+   return Ok(())
+  }
+  tx.commit().await?;
+ }
  match result{Ok((bytes,sha))=>{let changed=sqlx::query("UPDATE pan_zip_jobs SET status='completed',zip_bytes=?,zip_sha256=?,progress=100,error='',lease_token=NULL,lease_until=NULL WHERE job_id=? AND status='processing' AND lease_token=? AND expires_at>NOW()").bind(bytes).bind(sha).bind(&j.job_id).bind(&token).execute(&app.pool).await?.rows_affected();if changed!=1{sqlx::query("UPDATE pan_zip_jobs SET lease_token=NULL,lease_until=NULL WHERE job_id=? AND lease_token=?").bind(&j.job_id).bind(&token).execute(&app.pool).await?;}},Err(e)=>{sqlx::query("UPDATE pan_zip_jobs SET status=IF(status='processing','failed',status),error=?,lease_token=NULL,lease_until=NULL WHERE job_id=? AND lease_token=?").bind(e.1.chars().take(500).collect::<String>()).bind(&j.job_id).bind(&token).execute(&app.pool).await?;}}
  cleanup_job(app,&j.job_id).await?;Ok(())
 }
@@ -107,7 +125,7 @@ async fn build(app:&App,j:&Job)->Result<(i64,String)>{
  let started=Instant::now();let a=original_actor(app,j).await?;if let Some(a)=&a{a.require("pan:zip:create")?;}let h=auth_headers(app,j).await?;let files=authorized_files(app,j,&h,a).await?;let items=manifest(app,&j.job_id).await?;
  fs::create_dir_all(root()).await.map_err(io_error)?;let mut materialized=Vec::new();
  for(i,f)in files.iter().enumerate(){still_processing(app,j).await?;if started.elapsed().as_secs()>JOB_SECONDS{return Err(stopped());}
-  let left=Duration::from_secs(JOB_SECONDS).saturating_sub(started.elapsed());let guard=tokio::time::timeout(left.min(Duration::from_secs(120)),crate::pan_storage::materialize(app,f,GIB)).await.map_err(|_|AppError::bad("读取源文件超时"))??;materialized.push(guard);
+  let left=Duration::from_secs(JOB_SECONDS).saturating_sub(started.elapsed());let guard=tokio::select!{value=tokio::time::timeout(left.min(Duration::from_secs(120)),crate::pan_storage::materialize(app,f,GIB))=>value,_=crate::drain::handoff()=>return Err(stopped())}.map_err(|_|AppError::bad("读取源文件超时"))??;materialized.push(guard);
   sqlx::query("UPDATE pan_zip_jobs SET progress=? WHERE job_id=? AND lease_token=? AND status='processing'").bind(5+(i as i32+1)*35/files.len() as i32).bind(&j.job_id).bind(&j.lease_token).execute(&app.pool).await?;
  }
  still_processing(app,j).await?;let canceled=Arc::new(AtomicBool::new(false));let _cancel=Cancellation(canceled.clone());let flag=canceled.clone();let temp=temporary(&j.job_id);let final_path=output(&j.job_id);
@@ -125,7 +143,7 @@ async fn build(app:&App,j:&Job)->Result<(i64,String)>{
   std::io::Seek::seek(&mut out,std::io::SeekFrom::Start(0)).map_err(io_error)?;let mut sha=Sha256::new();loop{if flag.load(Ordering::Acquire)||started.elapsed().as_secs()>JOB_SECONDS{return Err(stopped());}let n=out.read(&mut buffer).map_err(io_error)?;if n==0{break;}sha.update(&buffer[..n]);}
   std::fs::rename(&temp,&final_path).map_err(io_error)?;std::fs::File::open(root()).and_then(|dir|dir.sync_all()).map_err(io_error)?;Ok((length as i64,hex::encode(sha.finalize())))
  });
- loop{tokio::select!{value=&mut writer=>{let result=value.map_err(|_|AppError::bad("ZIP写入进程失败"))??;still_processing(app,j).await?;let a=original_actor(app,j).await?;authorized_files(app,j,&h,a).await?;return Ok(result)},_=tokio::time::sleep(Duration::from_secs(1))=>{if still_processing(app,j).await.is_err()||started.elapsed().as_secs()>JOB_SECONDS{canceled.store(true,Ordering::Release);let _=writer.await;return Err(stopped());}}}}
+ loop{tokio::select!{value=&mut writer=>{let result=value.map_err(|_|AppError::bad("ZIP写入进程失败"))??;still_processing(app,j).await?;let a=original_actor(app,j).await?;authorized_files(app,j,&h,a).await?;return Ok(result)},_=tokio::time::sleep(Duration::from_secs(1))=>{if crate::drain::stopping()||still_processing(app,j).await.is_err()||started.elapsed().as_secs()>JOB_SECONDS{canceled.store(true,Ordering::Release);let _=writer.await;return Err(stopped());}}}}
 }
 fn entry_name(name:&str,position:i32,names:&mut HashSet<String>)->String{let base=name.replace(['/', '\\'],"_").chars().filter(|c|!c.is_control()).take(180).collect::<String>();let base=if base.is_empty()||base=="."||base==".."{"file".to_owned()}else{base};if names.insert(base.to_lowercase()){return base;}let mut attempt=position+1;loop{let unique=format!("{attempt}-{base}");if names.insert(unique.to_lowercase()){return unique;}attempt+=1;}}
 

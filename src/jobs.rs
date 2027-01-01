@@ -109,12 +109,11 @@ pub fn start(app: App) {
     if crate::env("SCHEDULER_ENABLED", "true") == "false" {
         return;
     }
-    tokio::spawn(async move {
+    crate::drain::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        loop {
-            tick.tick().await;
-            match db::rows(&app.pool,"SELECT job_id FROM sys_job WHERE status='0' AND next_run_time<=NOW() ORDER BY next_run_time LIMIT 20",&[]).await{Ok(rows)=>for row in rows{if let Err(e)=execute(&app,row["jobId"].clone(),false).await{tracing::warn!(message=%e.1,"scheduled job failed");}},Err(_)=>tracing::warn!("scheduler could not read jobs; run database migrations before serve")}
+        while crate::drain::tick(&mut tick).await {
+            match db::rows(&app.pool,"SELECT job_id FROM sys_job WHERE status='0' AND next_run_time<=NOW() ORDER BY next_run_time LIMIT 20",&[]).await{Ok(rows)=>for row in rows{if crate::drain::stopping(){break;}if let Err(e)=execute(&app,row["jobId"].clone(),false).await{tracing::warn!(message=%e.1,"scheduled job failed");}},Err(_)=>tracing::warn!("scheduler could not read jobs; run database migrations before serve")}
         }
     });
 }

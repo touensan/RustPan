@@ -536,7 +536,7 @@ async fn robots()->Response{
 }
 async fn sitemap(State(app):State<App>)->Response{let base=escape(app.url.trim_end_matches('/'));let urls=PUBLIC_LANGUAGES.iter().map(|(key,_)|if *key=="zh"{format!("<url><loc>{base}/</loc></url>")}else{format!("<url><loc>{base}/{key}/</loc></url>")}).collect::<String>();let body=format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">{urls}</urlset>");([(header::CONTENT_TYPE,"application/xml; charset=utf-8"),(header::CACHE_CONTROL,"public, max-age=3600")],body).into_response()}
 pub fn start(app:App){
-    tokio::spawn(async move{let mut tick=tokio::time::interval(Duration::from_secs(300));loop{tick.tick().await;let _=sqlx::query("DELETE FROM pan_file_grant WHERE expires_at<NOW() LIMIT 5000").execute(&app.pool).await;}});
+    crate::drain::spawn(async move{let mut tick=tokio::time::interval(Duration::from_secs(300));while crate::drain::tick(&mut tick).await {let _=sqlx::query("DELETE FROM pan_file_grant WHERE expires_at<NOW() LIMIT 5000").execute(&app.pool).await;}});
 }
 #[cfg(test)]
 mod tests{

@@ -199,7 +199,17 @@ async fn claim(app:&App)->Result<Option<Task>>{
 }
 pub async fn run_once(app:&App)->Result<bool>{
     let Some(mut task)=claim(app).await? else{return Ok(false)};
-    let result=tokio::time::timeout(Duration::from_secs(1200),run_task(app,&mut task)).await.unwrap_or_else(|_|Err(AppError(StatusCode::GATEWAY_TIMEOUT,"离线任务超过20分钟，可稍后重试".into())));
+    let outcome=tokio::select! {
+        value=tokio::time::timeout(Duration::from_secs(1200),run_task(app,&mut task))=>Some(value),
+        _=crate::drain::handoff()=>None,
+    };
+    let Some(outcome)=outcome else {
+        // run_task reconciles the attached upload before creating another.
+        sqlx::query("UPDATE pan_offline_task SET status=IF(status='processing','queued',status),attempts=IF(attempts>0,attempts-1,0),available_at=NOW(),lease_token=NULL,lease_until=NULL WHERE task_id=? AND lease_token=? AND status IN ('processing','canceled')")
+            .bind(&task.task_id).bind(&task.lease_token).execute(&app.pool).await?;
+        return Ok(true)
+    };
+    let result=outcome.unwrap_or_else(|_|Err(AppError(StatusCode::GATEWAY_TIMEOUT,"离线任务超过20分钟，可稍后重试".into())));
     match result{
         Ok(id)=>{sqlx::query("UPDATE pan_offline_task SET status='completed',file_id=?,url_cipher='',lease_token=NULL,lease_until=NULL WHERE task_id=? AND lease_token=? AND status='processing'").bind(id).bind(&task.task_id).bind(&task.lease_token).execute(&app.pool).await?;},
         Err(error)=>{close_upload(app,&task).await;let retry=task.attempts<3&&matches!(error.0,StatusCode::BAD_GATEWAY|StatusCode::GATEWAY_TIMEOUT|StatusCode::SERVICE_UNAVAILABLE);
@@ -210,7 +220,7 @@ pub async fn run_once(app:&App)->Result<bool>{
     sqlx::query("UPDATE pan_offline_task SET lease_token=NULL,lease_until=NULL WHERE task_id=? AND lease_token=? AND status='canceled'").bind(&task.task_id).bind(&task.lease_token).execute(&app.pool).await?;
     Ok(true)
 }
-pub fn start(app:App){tokio::spawn(async move{let mut timer=tokio::time::interval(Duration::from_secs(3));loop{timer.tick().await;if let Err(error)=run_once(&app).await{tracing::warn!(status=%error.0,"offline worker attempt failed");}let _=sqlx::query("DELETE FROM pan_offline_task WHERE status IN('completed','canceled','failed') AND updated_at<DATE_SUB(NOW(),INTERVAL 90 DAY) AND (lease_until IS NULL OR lease_until<NOW()) LIMIT 200").execute(&app.pool).await;}});}
+pub fn start(app:App){crate::drain::spawn(async move{let mut timer=tokio::time::interval(Duration::from_secs(3));while crate::drain::tick(&mut timer).await {if let Err(error)=run_once(&app).await{tracing::warn!(status=%error.0,"offline worker attempt failed");}let _=sqlx::query("DELETE FROM pan_offline_task WHERE status IN('completed','canceled','failed') AND updated_at<DATE_SUB(NOW(),INTERVAL 90 DAY) AND (lease_until IS NULL OR lease_until<NOW()) LIMIT 200").execute(&app.pool).await;}});}
 // Creation and retry both hold the queue lock until the transaction commits.
 async fn check_queue_capacity(tx: &mut sqlx::Transaction<'_, sqlx::MySql>) -> Result<()> {
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pan_offline_task WHERE status IN('queued','processing')")

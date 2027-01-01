@@ -30,10 +30,10 @@
 
 ## 2. 安装 Rust 站点管理器
 
-下载 [rustsite.zip（管理器 3.0.1）](https://github.com/touensan/baiyun-bt-rustsite/releases/download/v3.0.1/rustsite.zip)，在宝塔「软件商店 → 第三方应用 → 导入插件」上传。**不要解压**。确认插件名称为「Rust 站点管理」后完成安装。
+下载 [rustsite.zip（管理器 3.3.0 或更高版本）](https://github.com/touensan/baiyun-bt-rustsite/releases/latest/download/rustsite.zip)，在宝塔「软件商店 → 第三方应用 → 导入插件」上传。**不要解压**。确认插件名称为「Rust 站点管理」后完成安装。
 
-- 已装 **3.0.1 或兼容新版**，直接进入下一步。
-- 已装 **3.0.0**，可以[直接下载网盘 ZIP](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)，在项目列表点「快捷安装 → 选择 ZIP 文件」，然后[填写安装表单](#4-填域名和管理员密码)。要在应用市场看到 RustPan，请先升级管理器。
+- 已装 **3.3.0 或兼容新版**，直接进入下一步。
+- 使用更早版本的管理器，请先升级。RustPan 0.1.4 支持从 0.1.3 平滑更新。
 - 已装 **2.x**，先备份网站、数据库和插件配置，保留旧插件包，再按[管理器说明](https://github.com/touensan/baiyun-bt-rustsite#手动安装)单独升级。
 
 ## 3. 在应用市场找到 RustPan
@@ -123,7 +123,7 @@ ZIP 里已包含 CPU 版 whisper.cpp 和多语言 Whisper base 模型。正常�
 
 | 现象 | 先检查 |
 | --- | --- |
-| 市场里找不到 RustPan | 3.0.0 可用「快捷安装」直接导入。管理器从 3.0.1 起内置 RustPan 市场条目，升级后请刷新宝塔再打开设置 |
+| 市场里找不到 RustPan | 请升级管理器到 3.3.0 或更高版本，刷新宝塔后再打开设置 |
 | 提示没有快捷安装声明、入口或架构错误 | 选择 RustPan v0.1.1 起的 Linux x86_64 成品 ZIP，确认没有选成旧版、源码包或管理器 ZIP |
 | 提示域名被占用 | 换一个空闲子域名，解析到这台服务器后再填写。不要删除已有站点 |
 | 连接 MySQL 失败 | 检查本机 MySQL 的版本、端口、运行状态和面板管理权限。若已提示保留新库，先查站点列表和数据库，别重复建库 |

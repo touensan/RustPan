@@ -146,6 +146,14 @@ pub enum InitialAdmin {
     RustSiteHash(String),
 }
 
+// A later additive release can already have run. SQLx still verifies the
+// checksum of every known migration, and refuses dirty migrations.
+pub fn migrator() -> sqlx::migrate::Migrator {
+    let mut migrations = sqlx::migrate!();
+    migrations.set_ignore_missing(true);
+    migrations
+}
+
 pub async fn initialize(pool: &MySqlPool, admin: InitialAdmin, key_id: Option<String>) -> Result<()> {
     if let InitialAdmin::Password(password) = &admin {
         crate::auth::validate_password(password)?;
@@ -159,7 +167,7 @@ pub async fn initialize(pool: &MySqlPool, admin: InitialAdmin, key_id: Option<St
         return Err(AppError::bad("初始化正在运行"));
     }
     // Migrations are tracked by SQLx, and seed data is committed as one transaction.
-    sqlx::migrate!().run(pool).await.map_err(|e| {
+    migrator().run(pool).await.map_err(|e| {
         tracing::error!("migration failed: {e}");
         AppError::bad("数据库迁移失败，请检查服务端日志")
     })?;

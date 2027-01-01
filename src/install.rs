@@ -122,7 +122,7 @@ pub async fn prepare(pool: &MySqlPool, socket: Option<&std::net::TcpListener>) -
             .fetch_optional(pool).await?;
         if let Some(saved) = saved {
             if saved != key_id { return Err(mismatch()); }
-            sqlx::migrate!().run(pool).await.map_err(|e| {
+            db::migrator().run(pool).await.map_err(|e| {
                 tracing::error!("migration failed: {e}");
                 AppError::bad("数据库迁移失败，请检查备份和运行日志")
             })?;
@@ -187,6 +187,7 @@ async fn progress<T>(
     let listener=socket.try_clone().and_then(tokio::net::TcpListener::from_std)
         .map_err(|_|AppError::bad("无法打开安装进度页"))?;
     let installing=Router::new()
+        .route("/health/ready",get(||async{(StatusCode::SERVICE_UNAVAILABLE,"initializing")}))
         .route("/health/live",get(||async{(StatusCode::ACCEPTED,"initializing")}))
         .fallback(||async{(StatusCode::SERVICE_UNAVAILABLE,[(header::RETRY_AFTER,"3")],Html(include_str!("install.html")))})
         .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(header::CONNECTION,header::HeaderValue::from_static("close")))

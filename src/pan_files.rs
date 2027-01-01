@@ -1259,10 +1259,9 @@ async fn event(tx:&mut Transaction<'_,MySql>,actor:Option<i64>,principal:&str,fi
 }
 
 pub fn start_cleanup(app:App) {
-    tokio::spawn(async move {
+    crate::drain::spawn(async move {
         let mut interval=tokio::time::interval(Duration::from_secs(300));
-        loop {
-            interval.tick().await;
+        while crate::drain::tick(&mut interval).await {
             if let Err(error)=cleanup_once(&app).await {tracing::warn!(message=%error.1,"pan cleanup deferred");}
         }
     });

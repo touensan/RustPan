@@ -35,7 +35,7 @@ struct Entry {
 }
 #[derive(Default)]
 struct State { entries: HashMap<String, Entry>, used: u64 }
-struct Cache { root: PathBuf, limit: u64, ttl: u64, state: Mutex<State> }
+struct Cache { _owner: Option<std::fs::File>, root: PathBuf, limit: u64, ttl: u64, state: Mutex<State> }
 
 impl Cache {
     fn open(root: PathBuf, limit: u64, ttl: u64) -> std::io::Result<Arc<Self>> {
@@ -71,7 +71,7 @@ impl Cache {
             state.used += entry.bytes;
             state.entries.insert(id, entry);
         }
-        let cache = Arc::new(Self { root, limit, ttl, state: Mutex::new(state) });
+        let cache = Arc::new(Self { _owner: None, root, limit, ttl, state: Mutex::new(state) });
         cache.prune_locked(&mut cache.state.lock().unwrap(), now(), 0)?;
         Ok(cache)
     }
@@ -242,9 +242,18 @@ impl Handle {
     }
 }
 
+// 0.1.3 does not participate in locking. Never scan its in-flight blocks.
+fn open_shared(root: PathBuf) -> std::io::Result<Arc<Cache>> {
+    std::fs::create_dir_all(&root)?;
+    let owner = std::fs::File::options().create(true).truncate(false).write(true).open(root.join(".owner"))?;
+    owner.try_lock()?;
+    let mut cache = Cache::open(root, LIMIT, TTL)?;
+    Arc::get_mut(&mut cache).unwrap()._owner = Some(owner);
+    Ok(cache)
+}
 async fn global() -> Result<Arc<Cache>> {
     CACHE.get_or_try_init(|| async {
-        tokio::task::spawn_blocking(|| Cache::open(crate::pan_files::data_root().join("download-cache"), LIMIT, TTL))
+        tokio::task::spawn_blocking(|| open_shared(crate::pan_files::data_root().join("download-cache-v2")))
             .await.map_err(|_| unavailable())?.map_err(|_| unavailable())
     }).await.cloned()
 }
@@ -255,11 +264,10 @@ pub(super) async fn begin(identity: &str) -> Option<Handle> {
     }
 }
 pub(super) fn start() {
-    tokio::spawn(async {
+    crate::drain::spawn(async {
         let mut timer = tokio::time::interval(Duration::from_secs(30));
         timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        loop {
-            timer.tick().await;
+        while crate::drain::tick(&mut timer).await {
             if let Ok(cache) = global().await {
                 let result = tokio::task::spawn_blocking(move || cache.prune_locked(&mut cache.state.lock().unwrap(), now(), 0)).await;
                 if !matches!(result, Ok(Ok(()))) { tracing::warn!("download cache cleanup deferred"); }
@@ -272,6 +280,19 @@ pub(super) fn start() {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    #[test]
+    fn second_process_cannot_prune_live_blocks() {
+        let root = std::env::temp_dir().join(crate::auth::random_hex(16));
+        let owner = open_shared(root.clone()).unwrap();
+        let folder = root.join("a".repeat(64));
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("active.part"), b"partial").unwrap();
+        assert!(open_shared(root.clone()).is_err());
+        assert!(folder.join("active.part").exists());
+        drop(owner);
+        drop(open_shared(root.clone()).unwrap());
+        std::fs::remove_dir_all(root).unwrap();
+    }
     fn cache(limit: u64, ttl: u64) -> Arc<Cache> {
         Cache::open(std::env::temp_dir().join(format!("rustpan-download-test-{}", crate::auth::random_hex(8))), limit, ttl).unwrap()
     }

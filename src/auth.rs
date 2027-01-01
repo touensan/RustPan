@@ -14,7 +14,6 @@ use std::{
 #[derive(Default)]
 pub struct Gates {
     rates: HashMap<String, (Instant, u32)>,
-    captchas: HashMap<String, (Instant, String)>,
 }
 impl Gates {
     pub(crate) fn clear_rate(&mut self, key: &str) {
@@ -37,16 +36,31 @@ impl Gates {
         }
         Ok(())
     }
-    pub(crate) fn consume(&mut self, id: &str, answer: &str) -> Result<()> {
-        let item = self.captchas.remove(id);
-        if let Some((time, value)) = item
-            && time.elapsed() < Duration::from_secs(300)
-            && value.eq_ignore_ascii_case(answer)
-        {
-            return Ok(());
-        }
-        Err(AppError::bad("验证码错误或已过期"))
+}
+
+// Namespace anonymous challenges separately from passkeys. A wrong answer also
+// consumes the challenge, even when two processes receive the same UUID.
+fn captcha_id(id: &str) -> String { token_hash(&format!("captcha:{id}")) }
+fn captcha_digest(key: &[u8;32], id: &str, answer: &str) -> String {
+    let mut sha = Sha256::new();
+    sha.update(key);
+    sha.update(captcha_id(id));
+    sha.update(answer.to_ascii_uppercase());
+    hex::encode(sha.finalize())
+}
+pub(crate) async fn consume(app: &App, id: &str, answer: &str) -> Result<()> {
+    let mut tx = app.pool.begin().await?;
+    let hash = captcha_id(id);
+    let digest: Option<String> = sqlx::query_scalar(
+        "SELECT CAST(binding_hash AS CHAR CHARACTER SET utf8mb4) FROM pan_admin_challenge WHERE challenge_hash=? AND purpose='captcha' AND expires_at>NOW() FOR UPDATE"
+    ).bind(&hash).fetch_optional(&mut *tx).await?;
+    if digest.is_some() {
+        sqlx::query("DELETE FROM pan_admin_challenge WHERE challenge_hash=? AND purpose='captcha'")
+            .bind(hash).execute(&mut *tx).await?;
     }
+    tx.commit().await?;
+    if digest.is_some_and(|v| v == captcha_digest(&app.key,id,answer)) { Ok(()) }
+    else { Err(AppError::bad("验证码错误或已过期")) }
 }
 pub fn random_hex(n: usize) -> String {
     let mut b = vec![0; n];
@@ -286,57 +300,59 @@ pub async fn public_api(app: &App, i: &Input) -> Result<Option<Value>> {
             if !app.captcha {
                 return Ok(Some(json!({"code":200,"captchaEnabled":false})));
             }
-            let mut gates = app.gates.lock().unwrap();
-            gates.rate(format!("captcha:{}", i.ip), 120)?;
-            gates
-                .captchas
-                .retain(|_, (t, _)| t.elapsed() < Duration::from_secs(300));
-            if gates.captchas.len() >= 10000 {
+            app.gates.lock().unwrap().rate(format!("captcha:{}", i.ip), 120)?;
+            sqlx::query("DELETE FROM pan_admin_challenge WHERE expires_at<=NOW() AND purpose='captcha' LIMIT 100")
+                .execute(&app.pool).await?;
+            let active:i64=sqlx::query_scalar("SELECT COUNT(*) FROM pan_admin_challenge WHERE purpose='captcha'")
+                .fetch_one(&app.pool).await?;
+            if active >= 10000 {
                 return Err(AppError(
                     StatusCode::TOO_MANY_REQUESTS,
                     "验证码请求过多".into(),
                 ));
             }
             let uuid = random_hex(16);
-            let chars = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-            let mut rng = rand::thread_rng();
-            let answer: String = (0..5)
-                .map(|_| chars[rng.gen_range(0..chars.len())] as char)
-                .collect();
-            let mut im = image::RgbImage::from_pixel(160, 48, image::Rgb([243, 247, 253]));
-            for _ in 0..250 {
-                im.put_pixel(
-                    rng.gen_range(0..160),
-                    rng.gen_range(0..48),
-                    image::Rgb([150, 177, 203]),
-                );
-            }
-            for (idx, ch) in answer.chars().enumerate() {
-                if let Some(glyph) = font8x8::BASIC_FONTS.get(ch) {
-                    let top = rng.gen_range(8..17);
-                    for (y, bits) in glyph.iter().enumerate() {
-                        for x in 0..8 {
-                            if bits & (1 << x) != 0 {
-                                for dy in 0..3 {
-                                    for dx in 0..3 {
-                                        im.put_pixel(
-                                            7 + idx as u32 * 30 + x * 3 + dx,
-                                            top + y as u32 * 3 + dy,
-                                            image::Rgb([30, 66, 103]),
-                                        );
+            let (answer, bytes) = {
+                let chars = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+                let mut rng = rand::thread_rng();
+                let answer: String = (0..5)
+                    .map(|_| chars[rng.gen_range(0..chars.len())] as char)
+                    .collect();
+                let mut im = image::RgbImage::from_pixel(160, 48, image::Rgb([243, 247, 253]));
+                for _ in 0..250 {
+                    im.put_pixel(
+                        rng.gen_range(0..160),
+                        rng.gen_range(0..48),
+                        image::Rgb([150, 177, 203]),
+                    );
+                }
+                for (idx, ch) in answer.chars().enumerate() {
+                    if let Some(glyph) = font8x8::BASIC_FONTS.get(ch) {
+                        let top = rng.gen_range(8..17);
+                        for (y, bits) in glyph.iter().enumerate() {
+                            for x in 0..8 {
+                                if bits & (1 << x) != 0 {
+                                    for dy in 0..3 {
+                                        for dx in 0..3 {
+                                            im.put_pixel(
+                                                7 + idx as u32 * 30 + x * 3 + dx,
+                                                top + y as u32 * 3 + dy,
+                                                image::Rgb([30, 66, 103]),
+                                            );
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-            let mut bytes = Cursor::new(Vec::new());
-            im.write_to(&mut bytes, image::ImageFormat::Png)
-                .map_err(|_| AppError::bad("图片生成失败"))?;
-            gates
-                .captchas
-                .insert(uuid.clone(), (Instant::now(), answer));
+                let mut bytes = Cursor::new(Vec::new());
+                im.write_to(&mut bytes, image::ImageFormat::Png)
+                    .map_err(|_| AppError::bad("图片生成失败"))?;
+                (answer, bytes)
+            };
+            sqlx::query("INSERT INTO pan_admin_challenge(challenge_hash,user_id,session_hash,purpose,binding_hash,private_state,expires_at) VALUES (?,0,'','captcha',?,'',DATE_ADD(NOW(),INTERVAL 5 MINUTE))")
+                .bind(captcha_id(&uuid)).bind(captcha_digest(&app.key,&uuid,&answer)).execute(&app.pool).await?;
             Ok(Some(
                 json!({"code":200,"captchaEnabled":true,"uuid":uuid,"img":STANDARD.encode(bytes.into_inner())}),
             ))
@@ -350,10 +366,8 @@ pub async fn public_api(app: &App, i: &Input) -> Result<Option<Value>> {
                 let mut gates = app.gates.lock().unwrap();
                 gates.rate(format!("login-ip:{}", i.ip), 100)?;
                 gates.rate(format!("login-user:{}", name.to_lowercase()), 10)?;
-                if app.captcha {
-                    gates.consume(&i.s("uuid"), &i.s("code"))?;
-                }
             }
+            if app.captcha { consume(app,&i.s("uuid"),&i.s("code")).await?; }
             let user = login_user(app,&name).await?;
             // A fixed valid bcrypt hash gives unknown users the same expensive verification path.
             let hash = if user.is_null() {
@@ -498,17 +512,12 @@ pub fn clear_login(app: &App, name: &str) {
 mod tests {
     use super::*;
     #[test]
-    fn one_time_captcha() {
-        let mut g = Gates::default();
-        g.captchas
-            .insert("id".into(), (Instant::now(), "AB234".into()));
-        assert!(g.consume("id", "wrong").is_err());
-        assert!(g.consume("id", "AB234").is_err());
-        g.captchas.insert(
-            "id".into(),
-            (Instant::now() - Duration::from_secs(301), "AB234".into()),
-        );
-        assert!(g.consume("id", "AB234").is_err());
+    fn captcha_digest_binds_site_and_challenge() {
+        let digest = captcha_digest(&[1;32],"id","Ab234");
+        assert_eq!(digest,captcha_digest(&[1;32],"id","AB234"));
+        assert_ne!(digest,captcha_digest(&[2;32],"id","AB234"));
+        assert_ne!(digest,captcha_digest(&[1;32],"other","AB234"));
+        assert_ne!(digest,captcha_digest(&[1;32],"id","wrong"));
     }
     #[test]
     fn password_byte_limit() {

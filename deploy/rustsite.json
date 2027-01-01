@@ -1,12 +1,17 @@
 {
   "entry": "rustpan",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "health": "/health/live",
   "app": {
     "schema": 1,
     "id": "rustpan",
     "name": "白云Rust外链网盘（RustPan）",
-    "minManager": "3.0.0",
+    "minManager": "3.3.0",
+    "update": {
+      "mode": "smooth",
+      "from": "0.1.3",
+      "drainSeconds": 600
+    },
     "access": "website",
     "originEnv": "APP_URL",
     "mysql": {

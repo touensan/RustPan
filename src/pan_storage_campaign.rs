@@ -203,7 +203,7 @@ async fn retire_one(app:&App)->Result<()>{
  if result.is_err(){sqlx::query("UPDATE pan_objects SET storage_state='ready',lease_token=NULL,lease_until=DATE_ADD(NOW(),INTERVAL 1 HOUR) WHERE object_id=? AND lease_token=?").bind(id).bind(&token).execute(&app.pool).await?;}
  drop(source_guard);result
 }
-pub(super) fn start_cleanup(app:App){tokio::spawn(async move{loop{tokio::time::sleep(Duration::from_secs(10)).await;if !matches!(tokio::time::timeout(Duration::from_secs(25*60),retire_one(&app)).await,Ok(Ok(()))){tracing::warn!("verified campaign source cleanup deferred; source metadata retained")}}});}
+pub(super) fn start_cleanup(app:App){crate::drain::spawn(async move{while crate::drain::pause(10).await{if !matches!(tokio::time::timeout(Duration::from_secs(25*60),retire_one(&app)).await,Ok(Ok(()))){tracing::warn!("verified campaign source cleanup deferred; source metadata retained")}}});}
 
 #[cfg(test)]mod range_tests{
  use super::*;

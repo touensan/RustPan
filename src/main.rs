@@ -1,4 +1,5 @@
 mod auth;
+mod drain;
 mod install;
 mod cache;
 mod db;
@@ -182,7 +183,7 @@ async fn run() -> Result<()> {
         return Ok(());
     }
     if cmd == "migrate" {
-        sqlx::migrate!()
+        db::migrator()
             .run(&pool)
             .await
             .map_err(|e| {
@@ -253,6 +254,16 @@ async fn run() -> Result<()> {
             header::CACHE_CONTROL,
             header::HeaderValue::from_static("no-store"),
         ));
+    let probe = || {
+        let pool = app.pool.clone();
+        move || async move {
+            match tokio::time::timeout(std::time::Duration::from_secs(2),
+                sqlx::query("SELECT 1").execute(&pool)).await {
+                Ok(Ok(_)) => (StatusCode::OK, "ready"),
+                _ => (StatusCode::SERVICE_UNAVAILABLE, "database unavailable"),
+            }
+        }
+    };
     let router = Router::new()
         .merge(pan_compat::router().with_state(app.clone()))
         .merge(pan_files::compatibility_router().with_state(app.clone()))
@@ -261,7 +272,8 @@ async fn run() -> Result<()> {
         .merge(pan_shares::public_router().with_state(app.clone()))
         .route("/admin/fast-upload", get(|| async { Redirect::temporary("/upload") }))
         .route("/admin/fast-upload/", get(|| async { Redirect::temporary("/upload") }))
-        .route("/health/live", get(||async{"ready"}))
+        .route("/health/live", get(probe()))
+        .route("/health/ready", get(probe()))
         .nest("/api", api)
         .nest_service("/portal", ServeDir::new("public/admin/portal"))
         .nest_service(
@@ -285,9 +297,10 @@ async fn run() -> Result<()> {
         listener,
         router.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .with_graceful_shutdown(request_context::shutdown())
+    .with_graceful_shutdown(drain::shutdown())
     .await
     .map_err(|_| AppError::bad("HTTP 服务退出"))?;
+    drain::join().await;
     Ok(())
 }
 async fn dispatch(

@@ -865,12 +865,12 @@ pub fn start(app:App){
  campaign::start_cleanup(app.clone());
  // ponytail: two fixed lanes bound migration memory and account load; tune only
  // after measuring completed bytes, retries and memory on the live service.
- for large_first in [false,true]{let app=app.clone();tokio::spawn(async move{
+ for large_first in [false,true]{let app=app.clone();crate::drain::spawn(async move{
   let mut timer=tokio::time::interval(Duration::from_secs(3));
   timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-  loop{timer.tick().await;if migration_tick(&app,large_first).await.is_err(){tracing::warn!("storage migration deferred")}}
+  while crate::drain::tick(&mut timer).await {if migration_tick(&app,large_first).await.is_err(){tracing::warn!("storage migration deferred")}}
  });}
- tokio::spawn(async move{let mut timer=tokio::time::interval(Duration::from_secs(3));timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);let mut cycles=0u32;loop{timer.tick().await;if paid_migration_tick(&app).await.is_err(){tracing::warn!("paid file migration deferred")}if campaign::tick(&app).await.is_err(){tracing::warn!("storage campaign deferred")}cycles=cycles.wrapping_add(1);if cycles%20==1&&migrate_free_local_tick(&app).await.is_err(){tracing::warn!("storage archive selection deferred")}if cycles%100==1&&maintain_free_pool(&app).await.is_err(){tracing::warn!("proactive public-pool cleanup deferred")}}});
+ crate::drain::spawn(async move{let mut timer=tokio::time::interval(Duration::from_secs(3));timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);let mut cycles=0u32;while crate::drain::tick(&mut timer).await {if paid_migration_tick(&app).await.is_err(){tracing::warn!("paid file migration deferred")}if crate::drain::stopping(){break;}if campaign::tick(&app).await.is_err(){tracing::warn!("storage campaign deferred")}cycles=cycles.wrapping_add(1);if crate::drain::stopping(){break;}if cycles%20==1&&migrate_free_local_tick(&app).await.is_err(){tracing::warn!("storage archive selection deferred")}if crate::drain::stopping(){break;}if cycles%100==1&&maintain_free_pool(&app).await.is_err(){tracing::warn!("proactive public-pool cleanup deferred")}}});
 }
 
 /// Issue a short-lived R2 capability only after the caller has completed the

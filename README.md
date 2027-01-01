@@ -56,7 +56,7 @@
 
 如果中国大陆的服务器从 GitHub 下载缓慢或连接不稳定，可在电脑上通过夸克网盘下载[管理器](https://pan.quark.cn/s/d9a378e2fe28)和[`rustpan-linux-x86_64.zip`](https://pan.quark.cn/s/32cc308ff15c)，再按上面的步骤手动上传两个 ZIP，无需解压。
 
-已装管理器 3.0.0 的站长可以直接点「快捷安装」导入网盘 ZIP。安装包自带前后台、服务端和离线语音模型，无需安装 Rust、Node.js、PHP 或 Redis。[图文教程与常见问题](docs/baota.md) · [旧版站点与升级说明](docs/baota.md#8-日常管理与备份)
+RustPan 0.1.4 需要管理器 3.3.0 或更高版本，支持从 0.1.3 平滑更新。安装包自带前后台、服务端和离线语音模型，无需安装 Rust、Node.js、PHP 或 Redis。[图文教程与常见问题](docs/baota.md) · [旧版站点与升级说明](docs/baota.md#8-日常管理与备份)
 
 ![从宝塔应用市场安装 RustPan 的操作演示，使用示例面板数据](docs/screenshots/baota-install.gif)
 

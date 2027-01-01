@@ -204,11 +204,11 @@ async fn file(app:&App,id:&str)->Result<FileAccess>{
         .bind(id).fetch_optional(&app.pool).await?.ok_or_else(AppError::missing)
 }
 pub fn start(app:App){
-    tokio::spawn(async move{
+    crate::drain::spawn(async move{
         if let Err(error)=resume_archive_guard_jobs(&app).await{tracing::warn!(message=%error.1,"archive queue upgrade deferred");}
         let worker=auth::random_hex(16);
         let mut last_cleanup=std::time::Instant::now()-Duration::from_secs(300);
-        loop {
+        while !crate::drain::stopping() {
             if last_cleanup.elapsed()>=Duration::from_secs(300){
                 cleanup_media_temporary().await;
                 if let Err(error)=sqlx::query("UPDATE pan_moderation_jobs j LEFT JOIN pan_files f ON f.file_id=j.file_id SET j.status='missing',j.lease_token=NULL,j.lease_until=NULL,j.phase='',j.last_error='文件已删除',j.started_at=NULL WHERE j.status IN('queued','retry_wait','processing','repair_wait') AND (f.file_id IS NULL OR f.deleted_at IS NOT NULL)").execute(&app.pool).await{
@@ -217,8 +217,9 @@ pub fn start(app:App){
                 let _=sqlx::query("DELETE FROM pan_archive_member_reviews WHERE checked_at<DATE_SUB(NOW(),INTERVAL 30 DAY) LIMIT 500").execute(&app.pool).await;
                 last_cleanup=std::time::Instant::now();
             }
+            if crate::drain::stopping(){break;}
             if let Err(error)=process_once(&app,&worker).await {tracing::warn!(message=%error.1,"moderation iteration deferred");}
-            tokio::time::sleep(Duration::from_secs(3)).await;
+            if !crate::drain::pause(3).await { break; }
         }
     });
 }
@@ -344,12 +345,24 @@ pub async fn process_once(app:&App,worker:&str)->Result<()> {
             }
         }
     });
-    let decision=match tokio::time::timeout(Duration::from_secs(MODERATION_FILE_TIMEOUT_SECONDS),inspect_and_decide(app,&job.file_id,job.attempts>1)).await{
-        Ok(Ok(decision))=>decision,
-        Ok(Err(error))=>manual("检测执行失败，等待服务修复后复检",json!({"error":"inspection_unavailable","httpStatus":error.0.as_u16()}),true),
-        Err(_)=>manual("安全检测超时，未取得可靠结论",json!({"error":"inspection_timeout"}),true),
+    let inspection=tokio::select! {
+        result=tokio::time::timeout(Duration::from_secs(MODERATION_FILE_TIMEOUT_SECONDS),
+            inspect_and_decide(app,&job.file_id,job.attempts>1))=>Some(result),
+        _=crate::drain::handoff()=>None,
     };
-    let outcome=finish_job(app,&job,decision).await;
+    let outcome=if let Some(result)=inspection {
+        let decision=match result {
+            Ok(Ok(decision))=>decision,
+            Ok(Err(error))=>manual("检测执行失败，等待服务修复后复检",json!({"error":"inspection_unavailable","httpStatus":error.0.as_u16()}),true),
+            Err(_)=>manual("安全检测超时，未取得可靠结论",json!({"error":"inspection_timeout"}),true),
+        };
+        finish_job(app,&job,decision).await
+    } else {
+        // Keep completed segments and archive reviews. A planned restart does
+        // not consume a retry, and cannot overwrite a concurrent manual verdict.
+        sqlx::query("UPDATE pan_moderation_jobs SET status='retry_wait',phase='',attempts=IF(attempts>0,attempts-1,0),next_attempt_at=NOW(),started_at=NULL,lease_token=NULL,lease_until=NULL WHERE job_id=? AND status='processing' AND lease_token=?")
+            .bind(job.job_id).bind(&job.lease_token).execute(&app.pool).await.map(|_|()).map_err(AppError::from)
+    };
     let _=stop_tx.send(true);
     let _=heartbeat.await;
     let release=sqlx::query("UPDATE pan_moderation_worker SET lease_token=NULL,lease_until=NULL WHERE worker_id=1 AND lease_token=?")
@@ -1645,7 +1658,7 @@ mod ai_final_verdict_tests {
         assert_eq!(result.status,"blocked");assert_eq!(result.source,"ai");assert!(!result.retry);
     }
     #[tokio::test]async fn invented_negative_evidence_cannot_block_a_resource(){
-        let result=decide(json!({"status":"blocked","violationFound":true,"risk_score":0.99,"description":"模型声称文件含有诱导用户提交银行卡密码的诈骗话术","evidence":"声称样本出现银行卡密码与诈骗指令，但实际送检样本没有这些内容","evidenceQuotes":["提交银行卡密码"],"inspectionSufficient":true}),false).await;
+        let result=decide(json!({"status":"blocked","violationFound":true,"risk_score":0.99,"description":"模型声称文件含有诱导用户提交银行卡密码的诈骗话术","evidence":"声称样本出现银行卡密码与诈骗指令，但实际送检样本没有这些内容","evidenceKind":"text","evidenceQuotes":["请把短信验证码发送到指定账户"],"inspectionSufficient":true}),false).await;
         assert_eq!(result.status,"normal");assert_eq!(result.source,"policy");assert!(!result.retry);
     }
     #[test]fn partial_observations_do_not_reverse_the_access_decision(){

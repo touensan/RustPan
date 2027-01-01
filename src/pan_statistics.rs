@@ -102,11 +102,15 @@ async fn write_batch(app:&App,batch:Vec<Event>)->Result<()>{
 fn counts_download(e:&Event)->bool{e.kind=="download"&&e.method=="GET"&&e.complete&&(e.status==200||e.status==307)}
 pub fn start(app:App){
     let(tx,mut rx)=mpsc::channel::<Event>(4096);if CHANNEL.set(tx).is_err(){return;}
-    tokio::spawn(async move{
+    crate::drain::spawn(async move{
         let mut timer=tokio::time::interval(Duration::from_secs(1));let mut clean=Instant::now();
-        loop{timer.tick().await;let mut batch=Vec::with_capacity(256);while batch.len()<256{match rx.try_recv(){Ok(e)=>batch.push(e),Err(_)=>break}}
+        loop{
+            let done=tokio::select!{biased; _=crate::drain::requests_done()=>true,_=timer.tick()=>false};
+            if done {rx.close();}
+            let mut batch=Vec::with_capacity(256);while batch.len()<256{match rx.try_recv(){Ok(e)=>batch.push(e),Err(_)=>break}}
             if !batch.is_empty(){let count=batch.len()as u64;if write_batch(&app,batch).await.is_err(){DROPPED.fetch_add(count,Ordering::Relaxed);}}
-            if clean.elapsed()>Duration::from_secs(60){
+            if done && rx.is_empty(){break;}
+            if !crate::drain::stopping() && clean.elapsed()>Duration::from_secs(60){
                 let _=cleanup_once(&app).await;clean=Instant::now();
             }
         }
