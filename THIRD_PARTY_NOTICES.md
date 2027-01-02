@@ -11,6 +11,8 @@
 
 - **texture2ddecoder 0.1.2** — https://github.com/neptuwunium/texture2ddecoder, MIT or Apache-2.0. Decodes ETC texture blocks for moderation. Upstream credits the MIT-licensed ETC decoder in Ishotihadus/mikunyan. The build-time paste macro depends on its own MIT or Apache-2.0 grant.
 - **rqrr 0.10.1** — https://github.com/WanzenBug/rqrr, (MIT or Apache-2.0) and ISC. Detects and validates QR codes locally. RustPan discards the decoded payload.
+- **Inter 4** — https://github.com/rsms/inter, SIL Open Font License 1.1. The Latin subset is bundled as `frontend/src/assets/fonts/inter-latin.woff2`; the license text is `frontend/src/assets/fonts/LICENSE-Inter.txt`.
+- **Fluent UI System Icons** — https://github.com/microsoft/fluentui-system-icons, MIT, copyright Microsoft Corporation. Selected 20px outlines are embedded in `frontend/src/icons/line.ts` and `frontend/src/icons/nav.ts`.
 
 Cargo and npm dependencies retain their respective licenses. The repository's MIT license does not replace dependency licenses. Dependency versions are recorded in Cargo.lock and frontend/package-lock.json. No production records, real credentials or private server configuration are included.
 

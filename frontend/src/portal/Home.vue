@@ -1,82 +1,71 @@
 <template>
   <section class="drive-home">
-    <header class="drive-heading">
-      <div>
-        <h1>公开文件</h1>
-        <span>浏览、预览和下载本站公开分享的文件</span>
-      </div>
-    </header>
-    <div class="home-layout">
-      <section id="public-files" class="drive-files" aria-label="公开文件">
-        <header class="drive-files-heading">
-          <h2>文件列表</h2>
-          <span>{{ total }} {{ t('个文件') }}<small v-if="refreshing" class="list-refreshing">正在更新…</small></span>
+    <aside class="home-rail">
+      <nav class="rail-card kind-nav" aria-label="文件类型">
+        <router-link class="primary-link rail-upload" :to="{ path: '/upload', query: { quick: '1' } }"><WyIcon :d="iUpload" />快捷上传</router-link>
+        <button v-for="item in kinds" :key="item.value" type="button" :class="{ 'is-active': kind === item.value }" :aria-pressed="kind === item.value" @click="selectKind(item.value)"><WyIcon :d="item.icon" /><span>{{ item.label }}</span></button>
+      </nav>
+      <section class="rail-card rail-about">
+        <h2>关于本站</h2>
+        <p>提供文件上传、在线预览、公开分享和受控下载。</p>
+        <router-link to="/about">了解服务能力与使用规则</router-link>
+      </section>
+    </aside>
+
+    <section id="public-files" class="drive-files" aria-label="公开文件">
+      <div class="drive-panel">
+        <header class="drive-head">
+          <div><h1>公开文件</h1><p>浏览、预览和下载本站公开分享的文件</p></div>
+          <form class="drive-search" role="search" @submit.prevent="search">
+            <el-input v-model="keyword" placeholder="搜索文件名称、编号或摘要" clearable maxlength="180" aria-label="搜索公开文件" enterkeyhint="search"><template #prefix><WyIcon :d="iSearch" /></template></el-input>
+            <el-button type="primary" native-type="submit" :loading="initialLoading">搜索</el-button>
+          </form>
         </header>
-        <el-form class="drive-search" @submit.prevent="search">
-          <el-input v-model="keyword" placeholder="搜索文件名称、编号或摘要" clearable maxlength="180" :prefix-icon="Search" aria-label="搜索公开文件" />
-          <el-select v-model="kind" aria-label="文件类型" @change="search"><el-option label="全部类型" value="all" /><el-option label="图片" value="image" /><el-option label="视频" value="video" /><el-option label="音频" value="audio" /><el-option label="文档" value="document" /><el-option label="压缩包" value="archive" /><el-option label="其他" value="other" /></el-select>
+        <div class="drive-filters">
+          <p class="drive-total">
+            <span>{{ total }} {{ t('个文件') }}</span><small v-if="refreshing" class="list-refreshing">正在更新…</small>
+            <el-button v-if="keyword || kind !== 'all' || status !== 'all' || sort !== 'latest'" link type="primary" @click="reset">重置</el-button>
+          </p>
           <el-select v-model="status" aria-label="检测标签" @change="search"><el-option label="全部检测状态" value="all" /><el-option label="已通过" value="passed" /><el-option label="未通过" value="blocked" /><el-option label="审核中（全部未结案）" value="queued" /></el-select>
           <el-select v-model="sort" aria-label="公开文件排序" @change="search"><el-option label="最近上传" value="latest" /><el-option label="最近30天下载最多" value="recent_downloads" /><el-option label="最早上传" value="oldest" /><el-option label="文件从大到小" value="size_desc" /><el-option label="文件从小到大" value="size_asc" /></el-select>
-          <el-button type="primary" native-type="submit" :loading="initialLoading">搜索</el-button><el-button @click="reset">重置</el-button>
-        </el-form>
-        <el-alert v-if="error" :title="error" type="error" :closable="false"><el-button link @click="load">重新加载</el-button></el-alert>
-        <div class="drive-columns" aria-hidden="true"><span>文件名称</span><span>大小</span><span>检测状态</span><span>上传时间</span><span>操作</span></div>
-        <div ref="listRef" class="drive-list" :class="{ 'is-refreshing': refreshing }" :aria-busy="loading">
-          <div v-if="initialLoading" class="list-skeleton" aria-label="正在加载文件列表">
-            <div v-for="index in 7" :key="index" class="skeleton-row"><i /><span /><b /></div>
-          </div>
-          <article v-for="file in files" :key="file.fileId" class="drive-row">
-            <div class="drive-name">
-              <el-icon class="drive-icon" :class="`kind-${file.kind}`"><component :is="fileIcon(file.kind)" /></el-icon>
-              <div>
-                <router-link :to="{ path: `/f/${file.fileId}`, query: route.query }" :title="file.name">{{ file.name }}</router-link
-                ><span class="drive-restrictions"><span v-if="file.passwordRequired">需提取码</span><span v-if="file.priceCents > 0">付费下载</span><span>{{ file.storageProfile?.speedClass === 'high_speed' ? '高速文件' : '普通文件' }}</span></span                ><small v-if="file.uploadIp || file.uploadIpLocation" class="file-origin">上传来源：{{ [file.uploadIp, file.uploadIpLocation].filter(Boolean).join(' · ') }}</small>
-                <p v-if="file.contentAllowed === false" class="file-review-reason" :title="file.securitySummary?.description"><strong>{{ file.securitySummary?.storageUnavailable ? '文件不可用：' : file.securitySummary?.issueKind === 'system' ? '检测未完成：' : file.securityStatus === 'blocked' ? '未通过原因：' : '检测说明：' }}</strong>{{ file.securitySummary?.description || '尚未取得审核结论，文件内容暂不可访问。' }}</p>
-              </div>
-            </div>
-            <span class="drive-size">{{ sizeText(file.size) }}</span>
-                <el-tag class="drive-status" size="small" effect="plain" :title="file.securitySummary?.description" :type="securityStatusInfo(file.securityStatus).type">{{ t(detectionLabel(file)) }}</el-tag>
-            <time class="drive-time" :datetime="file.createdAt"
-              ><span>{{ dateText(file.createdAt) }}</span
-              ><small>UTC+8</small></time
-            >
-            <div class="drive-actions">
-              <router-link :to="{ path: `/f/${file.fileId}`, query: route.query }">{{ file.contentAllowed === false ? '查看状态' : t('查看') }}</router-link
-              ><el-button link @click="copyDetail(file)">{{ t('复制链接') }}</el-button>
-            </div>
-          </article>
-          <el-empty v-if="!files.length && !loading" :description="error ? '文件暂时加载失败' : keyword || kind !== 'all' || status !== 'all' ? '没有找到匹配的公开文件' : '暂无公开文件'" :image-size="76" />
         </div>
-        <div class="drive-pagination">
-          <el-select v-model="pageSize" aria-label="每页显示数量" @change="search"><el-option v-for="size in pageSizes" :key="size" :value="size" :label="`${size} 条/页`" /></el-select><el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" :pager-count="5" layout="prev, pager, next, jumper" background @current-change="load" />
-          <div class="mobile-page-jump"><span>跳至</span><el-input-number v-model="jumpPage" :min="1" :max="pageCount" :controls="false" aria-label="跳转页码" @keyup.enter="jumpToPage" /><el-button @click="jumpToPage">前往</el-button></div>
+      </div>
+      <el-alert v-if="error" :title="error" type="error" :closable="false"><el-button link @click="load">重新加载</el-button></el-alert>
+      <div ref="listRef" class="drive-list" :class="{ 'is-refreshing': refreshing }" :aria-busy="loading">
+        <div v-if="initialLoading" class="list-skeleton" aria-label="正在加载文件列表">
+          <div v-for="index in 8" :key="index" class="skeleton-row"><i /><span /><b /></div>
         </div>
-      </section>
-      <aside class="home-sidebar">
-        <section class="side-card quick-upload">
-          <div class="side-icon">
-            <el-icon><UploadFilled /></el-icon>
+        <article v-for="file in files" :key="file.fileId" class="drive-row">
+          <FileTile :name="file.name" :kind="file.kind" :size="44" />
+          <div class="drive-name">
+            <router-link :to="{ path: `/f/${file.fileId}`, query: route.query }" :title="file.name">{{ file.name }}</router-link>
+            <span class="drive-meta"><span class="inline-size">{{ sizeText(file.size) }}</span><span class="inline-time">{{ dateText(file.createdAt).slice(0, 10) }}<i>{{ dateText(file.createdAt).slice(10) }}</i></span><span v-if="file.passwordRequired">需提取码</span><span v-if="file.priceCents > 0">付费下载</span><span class="speed">{{ file.storageProfile?.speedClass === 'high_speed' ? '高速文件' : '普通文件' }}</span><span v-if="file.uploadIp || file.uploadIpLocation" class="file-origin">上传来源：{{ [file.uploadIp, file.uploadIpLocation].filter(Boolean).join(' ') }}</span></span>
+            <p v-if="file.contentAllowed === false" class="file-review-reason" :title="file.securitySummary?.description"><strong>{{ file.securitySummary?.storageUnavailable ? '文件不可用：' : file.securitySummary?.issueKind === 'system' ? '检测未完成：' : file.securityStatus === 'blocked' ? '未通过原因：' : '检测说明：' }}</strong>{{ file.securitySummary?.description || '尚未取得审核结论，文件内容暂不可访问。' }}</p>
           </div>
-          <h2>快捷上传</h2>
-          <p>上传文件后即可复制分享链接。需要限制下载时，请设置提取码。</p>
-          <router-link class="side-primary" :to="{ path: '/upload', query: { quick: '1' } }"
-            ><el-icon><Upload /></el-icon>快捷上传</router-link
-          >
-        </section>
-        <section class="side-card disclaimer">
-          <h2>关于本站</h2>
-          <p>白云Rust外链网盘提供分片上传、在线预览、安全检测、公开分享和受控下载等专业文件服务。</p>
-          <router-link to="/about">了解服务能力与使用规则</router-link>
-        </section>
-      </aside>
-    </div>
+          <span class="drive-size">{{ sizeText(file.size) }}</span>
+          <time class="drive-time" :datetime="file.createdAt" title="UTC+8">{{ dateText(file.createdAt) }}</time>
+          <el-tag class="drive-status" size="small" :title="file.securitySummary?.description" :type="securityStatusInfo(file.securityStatus).type">{{ t(detectionLabel(file)) }}</el-tag>
+          <div class="drive-actions">
+            <button class="icon-btn" type="button" :aria-label="t('复制链接')" :title="t('复制链接')" @click="copyDetail(file)"><WyIcon :d="iLink" /></button>
+            <router-link class="icon-btn" :to="{ path: `/f/${file.fileId}`, query: route.query }" :aria-label="file.contentAllowed === false ? '查看状态' : t('查看')" :title="file.contentAllowed === false ? '查看状态' : t('查看')"><WyIcon :d="file.contentAllowed === false ? iInfo : iEye" /></router-link>
+          </div>
+        </article>
+        <el-empty v-if="!files.length && !loading" :description="error ? '文件暂时加载失败' : keyword || kind !== 'all' || status !== 'all' ? '没有找到匹配的公开文件' : '暂无公开文件'" :image-size="76" />
+      </div>
+      <div v-if="total" class="drive-pagination">
+        <el-select v-model="pageSize" aria-label="每页显示数量" @change="search"><el-option v-for="size in pageSizes" :key="size" :value="size" :label="`${size} 条/页`" /></el-select><el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" :pager-count="5" layout="prev, pager, next" background @current-change="load" />
+        <div v-if="pageCount > 5" class="page-jump"><span>跳至</span><el-input-number v-model="jumpPage" :min="1" :max="pageCount" :controls="false" aria-label="跳转页码" @keyup.enter="jumpToPage" /><el-button @click="jumpToPage">前往</el-button></div>
+      </div>
+    </section>
   </section>
 </template>
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Document, Files, Headset, Picture, Search, Upload, UploadFilled, VideoCamera } from '@element-plus/icons-vue'
+import FileTile from '@/components/FileTile.vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iAudio, iEye, iFile, iGrid, iImage, iInfo, iLink, iSearch, iText, iUpload, iVideo, iZip } from '@/icons/line'
 import { dateText, getPublicHome, sizeText, translatePublicText, type PortalSite, type PublicFile } from './api'
 import { t } from './i18n'
 import { securityStatusInfo } from '@/utils/security-status'
@@ -149,7 +138,7 @@ async function load() {
       return
     }
     await nextTick()
-    if (listRef.value) listRef.value.scrollTop = 0
+    if (listRef.value && listRef.value.getBoundingClientRect().top < 0) listRef.value.parentElement?.scrollIntoView({ block: 'start' })
   } catch (failure) {
     if (failure instanceof DOMException && failure.name === 'AbortError') return
     if (current === version) {
@@ -158,6 +147,20 @@ async function load() {
   } finally {
     if (current === version) loading.value = false
   }
+}
+const kinds = [
+  { value: 'all', label: '全部类型', icon: iGrid },
+  { value: 'image', label: '图片', icon: iImage },
+  { value: 'video', label: '视频', icon: iVideo },
+  { value: 'audio', label: '音频', icon: iAudio },
+  { value: 'document', label: '文档', icon: iText },
+  { value: 'archive', label: '压缩包', icon: iZip },
+  { value: 'other', label: '其他', icon: iFile },
+]
+function selectKind(value: string) {
+  if (kind.value === value) return
+  kind.value = value
+  search()
 }
 function search() {
   page.value = 1
@@ -175,18 +178,6 @@ function reset() {
   sort.value = 'latest'
   pageSize.value = 10
   search()
-}
-function fileIcon(kind?: string) {
-  return (
-    (
-      {
-        image: Picture,
-        video: VideoCamera,
-        audio: Headset,
-        archive: Files,
-      } as Record<string, typeof Document>
-    )[kind || ''] || Document
-  )
 }
 function detectionLabel(file: PublicFile) {
   if (file.securityStatus === 'blocked') return '未通过'
@@ -219,513 +210,128 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
-.drive-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 13px;
-}
-.drive-heading h1 {
-  font-size: 22px;
-  margin: 0 0 3px;
-  font-weight: 650;
-}
-.drive-heading span,
-.drive-files-heading > span {
-  font-size: 12px;
-  color: var(--portal-muted);
-}
-.home-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
-  gap: 14px;
-  align-items: start;
-}
-.drive-files {
-  background: var(--portal-surface);
-  border: 1px solid var(--portal-border);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.drive-files-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--portal-border);
-}
-.drive-files-heading h2 {
-  font-size: 15px;
-  margin: 0;
-}
-.list-refreshing {
-  margin-left: 8px;
-  color: var(--el-color-primary);
-  font-size: 11px;
-  font-weight: 500;
-}
-.drive-search {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) 116px 146px 170px auto auto;
-  gap: 7px;
-  padding: 10px 12px;
-}
-.drive-search .el-button + .el-button {
-  margin: 0;
-}
-.drive-columns,
-.drive-row {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) 70px 82px 142px 90px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 12px;
-}
-.team-contact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 112px;
-  align-items: center;
-  gap: 12px;
-}
-.team-contact img {
-  display: block;
-  width: 112px;
-  height: 112px;
-  padding: 5px;
-  border: 1px solid var(--portal-border);
-  border-radius: 10px;
-  background: #fff;
-}
-.drive-columns {
-  height: 32px;
-  font-size: 11px;
-  color: var(--portal-muted);
-  background: var(--el-fill-color-light);
-}
-.drive-list {
-  height: min(520px, calc(100vh - 300px));
-  min-height: 310px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-.drive-list.is-refreshing::before {
-  content: '';
-  position: sticky;
-  z-index: 2;
-  top: 0;
-  display: block;
-  height: 2px;
-  margin-bottom: -2px;
-  background: linear-gradient(90deg, transparent, var(--el-color-primary), transparent);
-  background-size: 45% 100%;
-  animation: list-progress 0.9s ease-in-out infinite;
-}
-.list-skeleton {
-  padding: 2px 12px;
-}
-.skeleton-row {
-  min-height: 66px;
-  display: grid;
-  grid-template-columns: 28px minmax(110px, 1fr) 72px;
-  align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.skeleton-row i,
-.skeleton-row span,
-.skeleton-row b {
-  display: block;
-  height: 12px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--el-fill-color) 25%, var(--el-fill-color-light) 45%, var(--el-fill-color) 65%);
-  background-size: 260% 100%;
-  animation: skeleton-pulse 1.15s ease-in-out infinite;
-}
-.skeleton-row i { width: 28px; height: 28px; border-radius: 8px; }
-.skeleton-row span { width: min(72%, 360px); }
-.skeleton-row b { width: 72px; }
-@keyframes skeleton-pulse { to { background-position: -180% 0; } }
-@keyframes list-progress { 0% { background-position: -80% 0; } 100% { background-position: 180% 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .skeleton-row i, .skeleton-row span, .skeleton-row b, .drive-list.is-refreshing::before { animation: none; }
-}
-.drive-row {
-  min-height: 52px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  font-size: 12px;
-  padding-top: 7px;
-  padding-bottom: 7px;
-}
-.drive-row:hover {
-  background: var(--el-fill-color-light);
-}
-.drive-name {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-.drive-name > div {
-  min-width: 0;
-}
-.drive-name a {
-  display: block;
-  color: var(--portal-text);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 20px;
-}
-.drive-icon {
-  font-size: 22px;
-  color: #6795e9;
-  flex-shrink: 0;
-}
-.kind-image {
-  color: #50ad8f;
-}
-.kind-video {
-  color: #9a7bd4;
-}
-.kind-audio {
-  color: #e5a04d;
-}
-.drive-restrictions {
-  display: flex;
-  gap: 7px;
-  color: var(--portal-muted);
-  font-size: 10px;
-  line-height: 15px;
-}
-.drive-size,
-.drive-time {
-  color: var(--portal-muted);
-  font-size: 11px;
-}
-.drive-status {
-  justify-self: start;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-}
-.drive-status :deep(.el-tag__content) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.drive-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  white-space: nowrap;
-}
-.drive-actions .el-button {
-  margin: 0;
-  font-size: 11px;
-}
-.drive-pagination {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--portal-border);
-}
-.drive-pagination > .el-select {
-  width: 96px;
-}
-.mobile-page-jump {
-  display: none;
-}
-.home-sidebar {
-  display: grid;
-  gap: 11px;
-  position: sticky;
-  top: 76px;
-}
-.side-card {
-  background: var(--portal-surface);
-  border: 1px solid var(--portal-border);
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow: 0 8px 22px rgba(54, 92, 135, 0.06);
-}
-.side-card h2 {
-  font-size: 16px;
-  margin: 0 0 7px;
-}
-.side-card p {
-  font-size: 12px;
-  line-height: 1.65;
-  color: var(--portal-muted);
-  margin: 0 0 9px;
-}
-.side-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  font-size: 20px;
-  margin-bottom: 10px;
-}
-.side-primary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--el-color-primary);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 650;
-  margin-top: 12px;
-}
-.contact-muted {
-  display: block;
-  color: var(--portal-muted);
-  font-size: 11px;
-  line-height: 1.55;
-}
-.disclaimer .el-button {
-  padding: 0;
-}
-.storage-note {
-  background: linear-gradient(145deg, var(--portal-surface), var(--el-fill-color-light));
-}
-.storage-banner {
-  margin-bottom: 14px;
-  padding: 15px 18px;
-  border: 1px solid var(--el-color-primary-light-5);
-  border-radius: 13px;
-  background: linear-gradient(135deg, var(--el-color-primary-light-9), var(--portal-surface) 72%);
-  box-shadow: 0 8px 24px rgba(37, 110, 190, 0.09);
-}
-.storage-banner-copy {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px;
-}
-.storage-banner h2 {
-  font-size: 17px;
-  margin: 2px 0 0;
-}
-.storage-banner-copy > strong {
-  font-size: 22px;
-  color: var(--el-color-primary);
-}
-.storage-kicker {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--el-color-primary);
-}
-.storage-progress {
-  height: 10px;
-  margin: 11px 0 10px;
-  border-radius: 999px;
-  background: var(--el-fill-color-darker);
-  overflow: hidden;
-}
-.storage-progress > span {
-  display: block;
-  height: 100%;
-  min-width: 2px;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--el-color-primary), var(--el-color-success));
-  transition: width 0.3s ease;
-}
-.storage-banner > p {
-  margin: 0;
-  color: var(--portal-text);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.storage-banner .pool-meter {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 11px 0 0;
-}
-.storage-banner .pool-meter span {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--portal-surface) 78%, transparent);
-  font-size: 11px;
-  color: var(--portal-muted);
-}
-.storage-banner .pool-meter b {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--portal-text);
-  font-size: 11px;
-}
-.drive-columns,
-.drive-row {
-  grid-template-columns:
-    minmax(180px, 1fr) 70px 88px minmax(148px, 160px)
-    minmax(118px, auto);
-  gap: 12px;
-}
-.drive-time {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  white-space: nowrap;
-}
-.drive-time small {
-  font-size: 9px;
-  line-height: 1;
-  color: var(--portal-muted);
-  opacity: 0.8;
-  letter-spacing: 0.04em;
-}
-@media (max-width: 1100px) {
-  .home-layout {
-    grid-template-columns: 1fr;
-  }
-  .home-sidebar {
-    position: static;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .storage-note {
-    grid-column: 1/-1;
-  }
-  .drive-search {
-    grid-template-columns: minmax(180px, 1fr) 120px 146px 170px auto auto;
-  }
-}
-@media (max-width: 760px) {
-  .home-layout, .drive-files, .drive-search, .drive-row { min-width: 0; }
-  .drive-heading {
-    margin-bottom: 12px;
-  }
-  .drive-heading h1 {
-    font-size: 20px;
-  }
-  .storage-banner {
-    padding: 14px;
-    margin-bottom: 12px;
-  }
-  .storage-banner .pool-meter {
-    grid-template-columns: 1fr 1fr;
-  }
-  .home-sidebar {
-    grid-template-columns: 1fr;
-  }
-  .team-contact {
-    grid-template-columns: minmax(0, 1fr) 104px;
-  }
-  .team-contact img {
-    width: 104px;
-    height: 104px;
-  }
-  .drive-search {
-    padding: 12px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .drive-search > * { min-width: 0; width: 100%; }
-  .drive-search > .el-input {
-    grid-column: 1/-1;
-  }
-  .drive-columns {
-    display: none;
-  }
-  .drive-list {
-    height: clamp(280px, 58dvh, 560px);
-  }
-  .drive-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 8px;
-    padding: 10px 12px;
-  }
-  .drive-name {
-    grid-column: 1/-1;
-  }
-  .drive-name a {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-  .drive-size {
-    grid-column: 1;
-    margin-left: 32px;
-  }
-  .drive-status {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .drive-time {
-    grid-column: 1;
-    grid-row: 3;
-    margin-left: 32px;
-    min-width: 0;
-    white-space: normal;
-  }
-  .drive-actions {
-    grid-column: 2;
-    grid-row: 3;
-    justify-content: flex-end;
-  }
-  .drive-actions a, .drive-actions .el-button { font-size: 11px; }
-  .drive-pagination {
-    padding: 12px 8px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .drive-pagination :deep(.el-pagination__jump) {
-    display: none;
-  }
-  .mobile-page-jump {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    width: 100%;
-    font-size: 12px;
-    color: var(--portal-muted);
-  }
-  .mobile-page-jump :deep(.el-input-number) {
-    width: 74px;
-  }
-  .mobile-page-jump :deep(.el-input__inner) {
-    text-align: center;
-  }
-}
-.drive-restrictions {
-  flex-wrap: wrap;
-}
-.drive-restrictions span {
-  padding: 0 4px;
-  border-radius: 4px;
-  background: var(--el-fill-color);
-}
-.file-origin {
-  display: block;
-  color: var(--portal-muted);
-  font-size: 10px;
-  line-height: 1.4;
-  white-space: normal;
-}
-@media (max-width: 760px) {
-  .file-origin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .drive-restrictions { gap: 3px 5px; }
-  .drive-time small { display: none; }
-}
-</style>
+.drive-home { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 16px; align-items: start; }
+.home-rail { position: sticky; top: 16px; display: grid; gap: 14px; }
+.rail-card, .drive-panel { border-radius: var(--wy-r-lg); background: var(--wy-surface); box-shadow: var(--wy-shadow); }
+.kind-nav { display: grid; gap: 2px; padding: 12px; }
+.rail-upload { min-height: 42px; margin-bottom: 10px; padding: 8px 12px; border-radius: 11px; }
+.kind-nav button { display: flex; align-items: center; gap: 11px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--wy-regular); font-size: 14px; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
+.kind-nav button .wy-icon { color: var(--wy-muted); }
+.kind-nav button:hover { background: var(--wy-soft); color: var(--wy-text); }
+.kind-nav button.is-active { background: var(--wy-accent-pick); color: var(--wy-accent-ink); font-weight: 600; }
+.kind-nav button.is-active .wy-icon { color: inherit; }
+.kind-nav button:focus-visible { outline: 2px solid var(--el-color-primary); }
+.rail-about { padding: 18px; }
+.rail-about h2 { font-size: 14px; font-weight: 600; }
+.rail-about p { margin: 4px 0 8px; color: var(--wy-muted); font-size: 12.5px; line-height: 1.7; }
+.rail-about a { font-size: 12.5px; }
 
-<style scoped>
-.file-review-reason { margin:5px 0 0;font-size:12px;line-height:1.55;color:var(--portal-muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; }
-.file-review-reason strong { font-weight:600;color:var(--portal-text); }
+.drive-files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; scroll-margin-top: 16px; }
+.drive-panel { padding: 20px 20px 16px; }
+.drive-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 0 2px; }
+.drive-head h1 { font-size: 20px; font-weight: 650; }
+.drive-head p { margin: 1px 0 0; color: var(--wy-muted); font-size: 13px; line-height: 1.6; }
+.drive-search { display: flex; flex: 0 1 420px; gap: 8px; }
+.drive-search .wy-icon { font-size: 18px; }
+.drive-search :deep(.el-input) { --el-input-height: 38px; }
+.drive-search :deep(.el-input__wrapper) { background: var(--wy-soft); box-shadow: none; }
+.drive-search :deep(.el-input__wrapper.is-focus) { background: var(--wy-surface); box-shadow: 0 0 0 1.5px var(--el-color-primary) inset; }
+#app .drive-search .el-button { height: 38px; padding: 0 20px; }
+.drive-filters { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 0 2px; }
+.drive-filters .el-select { width: 142px; }
+.drive-filters :deep(.el-select__wrapper) { min-height: 32px; font-size: 13px; }
+.drive-total { display: flex; align-items: center; gap: 10px; margin: 0 auto 0 0; color: var(--wy-muted); font-size: 13px; line-height: 1.6; }
+.list-refreshing { color: var(--wy-accent-ink); font-size: 13px; }
+
+.drive-list { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-height: 240px; }
+.drive-list.is-refreshing { opacity: .62; }
+/* 每个文件一张圆角卡片 */
+.drive-row, .skeleton-row, .drive-list > .el-empty, .drive-pagination { border-radius: 16px; background: var(--wy-surface); box-shadow: var(--wy-shadow); }
+.drive-row { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) 76px 134px 108px 76px; align-items: center; gap: 0 14px; min-height: 72px; padding: 13px 12px 13px 16px; transition: box-shadow .16s, background .16s; }
+.drive-row:hover { box-shadow: 0 1px 3px rgba(20, 24, 31, .05), 0 8px 24px rgba(20, 24, 31, .08); }
+:global(html.dark .drive-row:hover) { background: #1f242b; }
+.drive-name { min-width: 0; }
+.drive-name a { display: block; overflow: hidden; color: var(--wy-text); font-size: 14.5px; font-weight: 600; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
+/* 整行都能点开详情，右侧按钮单独在上层 */
+.drive-name a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.drive-name a:hover { text-decoration: none; }
+.drive-name a:focus-visible { outline: none; }
+.drive-name a:focus-visible::after { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
+.drive-row:hover .drive-name a { color: var(--wy-accent-ink); }
+.drive-meta { display: block; overflow: hidden; color: var(--wy-muted); font-size: 12.5px; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
+.drive-meta > span + span::before { content: '·'; margin: 0 6px; color: var(--el-text-color-placeholder); }
+.drive-meta .inline-size, .drive-meta .inline-time { display: none; }
+.drive-meta .inline-time i { font-style: normal; }
+.drive-meta .inline-time + span::before { content: none; }
+.drive-size, .drive-time { color: var(--wy-muted); font-size: 13px; white-space: nowrap; }
+.drive-status { justify-self: start; max-width: 100%; overflow: hidden; }
+.drive-status :deep(.el-tag__content) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drive-actions { position: relative; z-index: 1; display: flex; justify-content: flex-end; gap: 2px; }
+.file-review-reason { display: -webkit-box; margin: 3px 0 0; overflow: hidden; color: var(--wy-muted); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.file-review-reason strong { color: var(--wy-regular); font-weight: 600; }
+.drive-pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 11px 14px 11px 16px; }
+.drive-pagination > .el-select { width: 104px; margin-right: auto; }
+.drive-pagination :deep(.el-select__wrapper) { min-height: 32px; }
+.page-jump { display: flex; align-items: center; gap: 8px; color: var(--wy-muted); font-size: 13px; }
+.page-jump :deep(.el-input-number) { width: 58px; }
+.page-jump :deep(.el-input) { --el-input-height: 32px; }
+.page-jump :deep(.el-input__inner) { text-align: center; }
+#app .page-jump .el-button { height: 32px; padding: 0 12px; }
+
+.list-skeleton { display: grid; gap: 10px; }
+.skeleton-row { display: grid; grid-template-columns: 44px minmax(110px, 1fr) 72px; align-items: center; gap: 14px; min-height: 72px; padding: 0 16px; }
+.skeleton-row i, .skeleton-row span, .skeleton-row b { display: block; height: 12px; border-radius: 999px; background: var(--wy-soft-strong); animation: skeleton-pulse 1.1s ease-in-out infinite alternate; }
+.skeleton-row i { width: 44px; height: 44px; border-radius: 12px; }
+.skeleton-row span { width: min(72%, 360px); }
+@keyframes skeleton-pulse { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-row i, .skeleton-row span, .skeleton-row b { animation: none; } }
+
+@media (max-width: 1160px) {
+  .drive-row { grid-template-columns: 44px minmax(0, 1fr) 72px 108px 76px; }
+  .drive-time { display: none; }
+  .drive-meta .inline-time { display: inline; }
+  .drive-meta .inline-time::before { content: none; }
+  .drive-meta .inline-time + span::before { content: '·'; }
+}
+@media (max-width: 960px) {
+  .drive-home { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .home-rail { position: static; display: contents; }
+  .kind-nav { order: 0; display: flex; gap: 4px; padding: 8px; overflow-x: auto; scrollbar-width: none; }
+  .kind-nav::-webkit-scrollbar { display: none; }
+  .kind-nav button { flex: 0 0 auto; gap: 7px; height: 38px; padding: 0 12px; }
+  .rail-upload { flex: 0 0 auto; min-height: 38px; margin: 0 4px 0 0; padding: 0 14px; }
+  .drive-files { order: 1; }
+  .rail-about { order: 2; }
+}
+@media (max-width: 760px) {
+  .rail-card, .drive-panel { border-radius: 16px; }
+  .drive-panel { padding: 14px 14px 12px; }
+  .drive-head { display: block; padding: 0; }
+  .drive-head h1 { font-size: 19px; }
+  .drive-search { margin-top: 12px; }
+  .drive-search :deep(.el-input) { --el-input-height: 40px; }
+  #app .drive-search .el-button { height: 40px; padding: 0 16px; }
+  .drive-filters { flex-wrap: wrap; margin: 12px 0 0; padding: 0; }
+  .drive-filters .el-select { flex: 1; width: auto; min-width: 0; }
+  .drive-total { order: 2; width: 100%; margin: 2px 0 0; }
+  .drive-list { min-height: 0; }
+  .drive-row, .skeleton-row { padding: 13px 8px 13px 14px; }
+  .drive-row { grid-template-columns: 44px minmax(0, 1fr) 34px; align-items: start; gap: 0 12px; min-height: 0; }
+  .drive-row:hover { box-shadow: var(--wy-shadow); }
+  .drive-name a { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 21px; }
+  /* 按项换行；每行开头的分隔点藏在左侧裁掉 */
+  .drive-name { overflow: hidden; }
+  .drive-meta { margin-left: -16px; white-space: normal; }
+  .drive-meta > span, .drive-meta .inline-size, .drive-meta .inline-time { display: inline-block; }
+  .drive-meta > span::before, .drive-meta > span + span::before, .drive-meta .inline-time::before { content: '·'; display: inline-block; width: 16px; margin: 0; text-align: center; }
+  .drive-meta .inline-time i { display: none; }
+  .drive-meta .file-origin { display: none; }
+  .drive-size { display: none; }
+  .drive-status { grid-column: 2; margin-top: 7px; }
+  .drive-actions { grid-column: 3; grid-row: 1; }
+  .drive-actions a { display: none; }
+  .drive-pagination { justify-content: center; padding: 10px 12px; }
+  .drive-pagination > .el-select { margin: 0; }
+  .page-jump { justify-content: center; width: 100%; }
+}
 </style>

@@ -36,7 +36,9 @@ function getBreadcrumb(): void {
   if (!isDashboard(matched[0])) {
     matched = [{ path: "/index", meta: { title: "首页" } }].concat(matched)
   }
-  levelList.value = matched.filter(item => item.meta && item.meta.title && (item.meta.breadcrumb as boolean) !== false)
+  levelList.value = matched
+    .filter(item => item.meta && item.meta.title && (item.meta.breadcrumb as boolean) !== false)
+    .filter((item, index, list) => item.meta.title !== list[index + 1]?.meta.title)
 }
 function findPathNum(str: string, char = "/"): number {
   let index = str.indexOf(char)
@@ -87,10 +89,11 @@ getBreadcrumb()
 .app-breadcrumb.el-breadcrumb {
   display: inline-block;
   font-size: 14px;
-  line-height: 50px;
+  line-height: var(--wy-header);
 
   .no-redirect {
-    color: #97a8be;
+    color: var(--wy-text);
+    font-weight: 600;
     cursor: text;
   }
 }

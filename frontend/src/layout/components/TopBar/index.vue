@@ -58,42 +58,13 @@ onMounted(() => {
 </script>
 
 <style lang="scss">
-/* menu item */
-.topbar-menu.el-menu--horizontal .el-submenu__title, .topbar-menu.el-menu--horizontal .el-menu-item {
-  padding: 0 10px !important;
+/* 顶部菜单：与顶栏同底色，选中项是圆角块 */
+.topbar-menu.el-menu--horizontal { --el-menu-bg-color: transparent; align-items: center; gap: 4px; height: auto !important; border-bottom: 0; background: transparent !important; }
+.topbar-menu.el-menu--horizontal > .el-menu-item, .topbar-menu.el-menu--horizontal > .el-sub-menu > .el-sub-menu__title {
+  height: 36px !important; margin: 0 !important; padding: 0 12px !important; border: 0 !important; border-radius: 9px; background: transparent !important; color: var(--wy-regular) !important; line-height: 36px !important;
 }
-
-.topbar-menu.el-menu--horizontal > .el-menu-item {
-  float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #303133 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
-}
-
-.el-sub-menu.is-active .svg-icon, .el-menu-item.is-active .svg-icon + span, .el-sub-menu.is-active .svg-icon + span, .el-sub-menu.is-active .el-sub-menu__title span {
-  color: v-bind(theme);
-}
-
-/* sub-menu item */
-.topbar-menu.el-menu--horizontal > .el-sub-menu .el-sub-menu__title {
-  float: left;
-  line-height: 50px !important;
-  color: #303133 !important;
-  margin: 0 15px -3px!important;
-}
-
-/* topbar more arrow */
-.topbar-menu .el-sub-menu .el-sub-menu__icon-arrow {
-  position: static;
-  margin-left: 8px;
-  margin-top: 0px;
-  display: block !important;
-}
-
-/* menu__title el-menu-item */
-.topbar-menu.el-menu--horizontal .el-sub-menu__title, .topbar-menu.el-menu--horizontal .el-menu-item {
-  height: 60px;
-}
+.topbar-menu.el-menu--horizontal > .el-menu-item:hover, .topbar-menu.el-menu--horizontal > .el-sub-menu > .el-sub-menu__title:hover { background: var(--wy-soft-strong) !important; }
+.topbar-menu.el-menu--horizontal > .el-menu-item.is-active, .topbar-menu.el-menu--horizontal > .el-sub-menu.is-active > .el-sub-menu__title { background: var(--wy-soft-strong) !important; color: var(--wy-text) !important; font-weight: 600; }
+.topbar-menu :is(.svg-icon, .wy-nav) { width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; }
+.topbar-menu .el-sub-menu .el-sub-menu__icon-arrow { position: static; margin: 0 0 0 6px; vertical-align: middle; }
 </style>

@@ -1,18 +1,28 @@
 <template>
   <div class="app-container appeals-page">
-    <header class="page-heading"><div><h1>我的申诉</h1><p>文件被封禁或需要人工审核时，可以说明用途并申请复核。</p></div><div class="heading-actions"><el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button><el-button type="primary" :icon="Plus" @click="openCreate">提交申诉</el-button></div></header>
-    <el-alert v-if="error" class="notice" :title="error" type="error" :closable="false" show-icon />
-    <el-form inline class="filters" @submit.prevent="search"><el-form-item label="处理状态"><el-select v-model="status" clearable placeholder="全部状态" @change="search"><el-option label="等待复核" value="pending" /><el-option label="申诉通过" value="approved" /><el-option label="申诉驳回" value="rejected" /></el-select></el-form-item><el-form-item><span class="secondary">共 {{ total }} 条申诉</span></el-form-item></el-form>
-    <div v-loading="loading" class="appeal-list">
-      <el-empty v-if="!rows.length" :description="error ? '加载失败，请刷新重试' : status ? '没有符合条件的申诉' : '还没有提交申诉'" />
-      <article v-for="row in rows" :key="row.appealId" class="appeal-card">
-        <div class="card-title"><strong>{{ row.name || '文件已删除' }}</strong><el-tag :type="appealStatus(row.status).type">{{ appealStatus(row.status).label }}</el-tag></div>
-        <p class="secondary">申诉 #{{ row.appealId }} · {{ displayTime(row.createdAt) }}</p>
-        <dl><dt>申诉说明</dt><dd>{{ row.reason }}</dd><template v-if="row.status !== 'pending'"><dt>复核结果</dt><dd>{{ row.reviewNote || '暂无补充说明' }}</dd></template></dl>
-        <p v-if="row.reviewedAt" class="secondary">处理时间 {{ displayTime(row.reviewedAt) }}</p><p v-else class="secondary">已收到申请，复核完成后会在这里显示结果。</p>
-      </article>
-    </div>
-    <div class="pagination"><el-select v-model="pageSize" aria-label="每页数量" @change="search"><el-option v-for="size in [5,10,20,50]" :key="size" :value="size" :label="`${size} 条/页`" /></el-select><el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" :pager-count="5" layout="prev, pager, next" @current-change="load" /></div>
+    <header class="page-heading"><div><h1>我的申诉</h1><p>文件被封禁或需要人工审核时，可以说明用途并申请复核。</p></div><el-button type="primary" @click="openCreate"><WyIcon :d="iPlus" /><span>提交申诉</span></el-button></header>
+    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+    <section class="list-card">
+      <div class="list-tools">
+        <div class="wy-seg" role="group" aria-label="处理状态"><button v-for="item in statusTabs" :key="item.value" type="button" :class="{ 'is-active': status === item.value }" :aria-pressed="status === item.value" @click="pickStatus(item.value)">{{ item.label }}</button></div>
+        <span class="tools-note">共 {{ total }} 条申诉</span>
+        <div class="tools-end"><button class="icon-btn" type="button" aria-label="刷新" title="刷新" :disabled="loading" @click="load"><WyIcon :d="iRefresh" /></button></div>
+      </div>
+      <div v-loading="loading" class="row-list">
+        <el-empty v-if="!rows.length" :description="error ? '加载失败，请刷新重试' : status ? '没有符合条件的申诉' : '还没有提交申诉'" :image-size="72" />
+        <article v-for="row in rows" :key="row.appealId" class="row-item is-top">
+          <FileTile :name="row.name || ''" :size="42" />
+          <div class="row-main">
+            <div class="row-title"><strong :title="row.name || ''">{{ row.name || '文件已删除' }}</strong><el-tag size="small" :type="appealStatus(row.status).type">{{ appealStatus(row.status).label }}</el-tag></div>
+            <p>申诉 #{{ row.appealId }} · {{ displayTime(row.createdAt) }}</p>
+            <p class="row-text">{{ row.reason }}</p>
+            <div v-if="row.status !== 'pending'" class="review-result"><b>复核结果</b><p>{{ row.reviewNote || '暂无补充说明' }}</p><small v-if="row.reviewedAt">{{ displayTime(row.reviewedAt) }}</small></div>
+            <p v-else class="wait-note">已收到申请，复核完成后会在这里显示结果。</p>
+          </div>
+        </article>
+      </div>
+      <div v-if="total > 5" class="pagination"><el-select v-model="pageSize" aria-label="每页数量" @change="search"><el-option v-for="size in [5,10,20,50]" :key="size" :value="size" :label="`${size} 条/页`" /></el-select><el-pagination v-model:current-page="page" hide-on-single-page :page-size="pageSize" :total="total" :pager-count="5" layout="prev, pager, next" @current-change="load" /></div>
+    </section>
     <el-dialog v-model="createVisible" title="申请文件复核" width="min(560px, calc(100vw - 32px))" :close-on-click-modal="!submitting" :close-on-press-escape="!submitting" :show-close="!submitting">
       <el-alert class="notice" title="请说明文件内容、用途和误判原因。同一文件每天可申诉一次，等待复核时不能重复提交。" type="info" :closable="false" show-icon />
       <el-alert v-if="formError" class="notice" :title="formError" type="error" :closable="false" show-icon />
@@ -30,7 +40,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { Search } from '@element-plus/icons-vue'
+import FileTile from '@/components/FileTile.vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iPlus, iRefresh } from '@/icons/line'
 import { getPanFiles, type PanFile } from '@/api/pan'
 import { getAppeals, createAppeal, appealStatus, displayTime, errorMessage, type Appeal } from '@/api/pan-moderation'
 
@@ -45,6 +58,8 @@ async function load() {
   finally { if (revision === listRevision) loading.value = false }
 }
 function search() { page.value = 1; void load() }
+const statusTabs = [{ label: '全部', value: '' }, { label: '等待复核', value: 'pending' }, { label: '申诉通过', value: 'approved' }, { label: '申诉驳回', value: 'rejected' }]
+function pickStatus(value: string) { if (status.value === value) return; status.value = value; search() }
 function openCreate() { selectedId.value = ''; reason.value = ''; keyword.value = ''; formError.value = ''; createVisible.value = true; void loadCandidates() }
 async function loadCandidates() {
   const revision = ++candidateRevision; candidateLoading.value = true; selectedId.value = ''; formError.value = ''
@@ -64,5 +79,17 @@ onMounted(load)
 </script>
 
 <style scoped lang="scss">
-.appeals-page{color:var(--el-text-color-primary);min-width:0}.page-heading,.heading-actions,.card-title,.pagination,.candidate-search{display:flex;align-items:center;gap:12px}.page-heading{justify-content:space-between;flex-wrap:wrap;margin-bottom:24px}.page-heading h1{font-size:24px;margin:0 0 8px}.page-heading p,.secondary{font-size:13px;color:var(--el-text-color-secondary);line-height:1.6}.page-heading p{margin:0}.notice{margin-bottom:18px}.filters :deep(.el-select){width:180px}.appeal-list{min-height:200px}.appeal-card{padding:20px;border:1px solid var(--el-border-color-lighter);border-radius:6px;background:var(--el-bg-color);margin-bottom:16px}.card-title{justify-content:space-between;align-items:flex-start}.card-title strong{overflow-wrap:anywhere;line-height:1.5}.card-title .el-tag{flex-shrink:0}dl{margin:18px 0}dt{font-size:13px;color:var(--el-text-color-secondary);margin:12px 0 6px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-size:14px}.pagination{justify-content:flex-end;flex-wrap:wrap;margin-top:20px}.pagination>.el-select{width:110px}.candidate-search{width:100%}.candidate-search .el-input{flex:1;min-width:0}.candidate-search .el-button{margin:0}.heading-actions .el-button+.el-button{margin-left:0}@media(max-width:600px){.appeals-page{padding:16px}.page-heading{gap:16px}.page-heading h1{font-size:22px}.appeal-card{padding:16px}.heading-actions{width:100%}.heading-actions .el-button{flex:1}.pagination{justify-content:center;gap:8px}.pagination :deep(.el-pagination){padding:0;max-width:100%}.card-title{gap:8px}.card-title strong{font-size:14px}}
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.page-heading > .el-button { flex: 0 0 auto; }
+.review-result { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; margin-top: 10px; padding: 10px 14px; border-radius: 12px; background: var(--wy-soft); font-size: 13px; line-height: 21px; }
+.review-result b { font-weight: 600; }
+.review-result p { margin: 0; color: var(--wy-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-result small { color: var(--wy-muted); font-size: 12px; }
+.wait-note { margin-top: 8px !important; }
+.el-dialog .notice { margin-bottom: 18px; }
+.candidate-search { display: flex; gap: 10px; width: 100%; }
+.candidate-search .el-input { flex: 1; min-width: 0; }
+.candidate-search .el-button { margin: 0; }
+.secondary { color: var(--wy-muted); font-size: 13px; line-height: 1.6; }
+@media (max-width: 700px) { .review-result { grid-template-columns: minmax(0, 1fr); } .tools-note { display: none; } .list-tools { flex-wrap: nowrap !important; } .list-tools > .wy-seg { flex: 1; order: 0 !important; width: auto !important; min-width: 0; } .list-tools > .wy-seg > button { padding: 0 9px; } }
 </style>

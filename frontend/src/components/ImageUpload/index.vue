@@ -25,10 +25,10 @@
     <div class="el-upload__tip" v-if="showTip && !disabled">
       请上传
       <template v-if="fileSize">
-        大小不超过 <b style="color: #f56c6c">{{ fileSize }}MB</b>
+        大小不超过 <b class="upload-limit">{{ fileSize }}MB</b>
       </template>
       <template v-if="fileType">
-        格式为 <b style="color: #f56c6c">{{ fileType.join("/") }}</b>
+        格式为 <b class="upload-limit">{{ fileType.join("/") }}</b>
       </template>
       的文件
     </div>
@@ -258,6 +258,7 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+.upload-limit { color: var(--wy-text); font-weight: 600; }
 // .el-upload--picture-card 控制加号部分
 :deep(.hide .el-upload--picture-card) {
     display: none;

@@ -33,32 +33,85 @@
 
 ## 用宝塔快捷安装 RustPan
 
-**会用宝塔面板安装 WordPress，就能自己搭建 RustPan。** 从应用市场导入网盘安装包，填好域名和管理员密码，管理器会自动创建网站和数据库。
+**会用宝塔面板安装 WordPress，就能自己搭建 RustPan。** 从应用市场导入网盘安装包，填好域名和管理员密码，管理器会自动创建网站和数据库。整个过程分六步，不用敲命令。
 
-### 第一步，准备一台服务器
+### 第一步　准备服务器
 
-**如果还没买服务器，我们极力推荐[雨云](https://www.rainyun.com/awa_?s=rustpan)。**
+**没有服务器，或者手上的不合适，极力推荐[雨云](https://www.rainyun.com/awa_?s=rustpan)。**
 
-[![雨云新人优惠，邀请码 awa](docs/assets/rainyun-offer.png)](https://www.rainyun.com/awa_?s=rustpan)
+[![雨云新人优惠，RustPan 专属邀请码 awa](docs/assets/rainyun-offer.png)](https://www.rainyun.com/awa_?s=rustpan)
 
-[前往雨云注册](https://www.rainyun.com/awa_?s=rustpan)（推广链接），邀请码 **`awa`**。注册未满 3 个月并绑定微信的用户可按[活动规则](https://www.rainyun.com/docs/platform/reward/agent)领取首月五折券，适用产品和实际折扣以结算页为准。
+[前往雨云注册](https://www.rainyun.com/awa_?s=rustpan)，邀请码 **`awa`**。注册未满 3 个月并绑定微信的用户可按[活动规则](https://www.rainyun.com/docs/platform/reward/agent)领取首月五折券。这是推广链接，项目方可能获得返佣，适用产品和实际优惠以结算页为准。
 
-在「云服务器 RCS」里选好 Linux 系统，勾选预装宝塔面板。开机后从雨云控制台点「管理面板」，就能进入宝塔。[已有宝塔服务器，直接安装网盘](#第二步从应用市场安装网盘)。
+在「云服务器 RCS」里选好 Linux 系统，勾选预装宝塔面板。开机后从雨云控制台点「管理面板」，就能进入宝塔。
 
 建议选 Linux x86_64 和独立公网 IPv4。文件存在本机，就给硬盘多留点空间。做软件下载站，还要留意带宽和每月可用流量。[查看选购和建站步骤](docs/baota.md#1-准备一台服务器)
 
-### 第二步，从应用市场安装网盘
+### 第二步　检查宝塔环境，解析域名
 
-1. **准备环境**　在宝塔 Linux 面板 13.x 启动 Nginx 和本机 MySQL。把一个空闲子域名解析到服务器，先别在宝塔里建同名网站。
-2. **打开应用市场**　在「软件商店 → 第三方应用 → 导入插件」上传 [Rust 站点管理器最新版](https://github.com/touensan/baiyun-bt-rustsite/releases/latest/download/rustsite.zip)。打开插件设置，点「应用市场」，找到 **RustPan**。
-3. **导入安装**　点「下载应用包」，在发布页下载 [rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)。回到 RustPan 卡片点「导入安装」，选中这个 ZIP。两个安装包都不用解压。
-4. **登录网盘**　保留自动建库，填写域名和管理员密码，核对来源后勾选确认，在管理器 3.1.1 及以上版本中，默认点「安装并启动」使用 HTTP，也可勾选申请证书并强制跳转到 HTTPS。HTTP 不加密，建议先启用 HTTPS 再登录。完成后点「打开运营后台」，用 **`admin`** 登录。
+在宝塔 Linux 面板 13.x 打开「软件商店 → 已安装」，确认 Nginx 和本机 MySQL 都在运行。
 
-如果中国大陆的服务器从 GitHub 下载缓慢或连接不稳定，可在电脑上通过夸克网盘下载[管理器](https://pan.quark.cn/s/d9a378e2fe28)和[`rustpan-linux-x86_64.zip`](https://pan.quark.cn/s/32cc308ff15c)，再按上面的步骤手动上传两个 ZIP，无需解压。
+![在宝塔软件商店检查 Nginx 和 MySQL](docs/screenshots/guide-environment.png)
 
-RustPan 0.1.4 需要管理器 3.3.0 或更高版本，支持从 0.1.3 平滑更新。安装包自带前后台、服务端和离线语音模型，无需安装 Rust、Node.js、PHP 或 Redis。[图文教程与常见问题](docs/baota.md) · [旧版站点与升级说明](docs/baota.md#8-日常管理与备份)
+把一个空闲子域名解析到服务器，例如 `pan.example.com`，放行 80、443 端口。**先别在宝塔里建同名网站**，这一步由管理器完成。
+
+### 第三步　安装 Rust 站点管理器
+
+下载 [rustsite.zip](https://github.com/touensan/baiyun-bt-rustsite/releases/latest/download/rustsite.zip)，在「软件商店 → 第三方应用 → 导入插件」上传，不用解压。装好后点「Rust 站点管理」旁边的「设置」。
+
+![在第三方应用导入 rustsite.zip，再点设置](docs/screenshots/guide-import.png)
+
+RustPan 0.1.5 需要管理器 3.3.0 或更高版本。
+
+### 第四步　导入 RustPan 安装包
+
+在管理器上方点「应用市场」。
+
+![在管理器上方打开应用市场](docs/screenshots/panel-start.png)
+
+找到 **RustPan**，点「下载应用包」，在发布页下载 [rustpan-linux-x86_64.zip](https://github.com/touensan/RustPan/releases/latest/download/rustpan-linux-x86_64.zip)。
+
+![在 RustPan 卡片点下载应用包](docs/screenshots/panel-market.png)
+
+回到 RustPan 卡片点「导入安装」，选中刚下载的 ZIP，同样不用解压。
+
+![选择 RustPan 安装包](docs/screenshots/panel-zip.png)
+
+如果中国大陆的服务器从 GitHub 下载缓慢或连接不稳定，可在电脑上通过夸克网盘下载[管理器](https://pan.quark.cn/s/d9a378e2fe28)和[`rustpan-linux-x86_64.zip`](https://pan.quark.cn/s/32cc308ff15c)，再手动上传这两个 ZIP。
+
+### 第五步　填写域名和管理员密码
+
+1. 「网站域名」填刚才解析好的域名，不带 `https://`。
+2. 「MySQL」保留「自动创建数据库和账号」。
+3. 「admin 密码」新设一个，至少 12 个字符。
+4. 核对安装包来源，勾选确认框，点安装按钮。
+
+![填写域名和管理员密码，勾选确认](docs/screenshots/panel-form.png)
+
+管理器 3.1.1 及以上版本默认点「安装并启动」使用 HTTP，也可以勾选申请证书并强制跳转到 HTTPS。HTTP 不加密，建议先启用 HTTPS 再登录。
+
+### 第六步　登录后台
+
+看到「安装完成」后点「打开运营后台」。
+
+![安装完成，打开运营后台](docs/screenshots/panel-done.png)
+
+账号填 **`admin`**，密码填上一步设置的管理员密码，再输入图形验证码。
+
+![RustPan 登录页](docs/screenshots/login.png)
+
+安装包自带前后台、服务端和离线语音模型，无需安装 Rust、Node.js、PHP 或 Redis。[发出第一条外链](docs/baota.md#6-发出第一条外链) · [常见问题](docs/baota.md#9-遇到问题)
+
+### 更新到新版本
+
+RustPan 0.1.5 支持从 0.1.3 及以上版本平滑更新。在管理器「检查更新」里升级，新版先启动并通过检查，再接手新请求，旧版把正在进行的上传和下载处理完再退出，最多等 10 分钟，超时的传输可能需要续传。更新前请先备份。[旧版站点与升级说明](docs/baota.md#8-日常管理与备份)
+
+<details>
+<summary>连起来看一遍安装操作</summary>
 
 ![从宝塔应用市场安装 RustPan 的操作演示，使用示例面板数据](docs/screenshots/baota-install.gif)
+
+</details>
 
 ## 界面预览
 
@@ -100,6 +153,8 @@ RustPan 0.1.4 需要管理器 3.3.0 或更高版本，支持从 0.1.3 平滑更�
 [开发与构建](docs/build.md) · [安全反馈](SECURITY.md) · [MIT License](LICENSE) · [第三方组件及模型许可](THIRD_PARTY_NOTICES.md)
 
 本仓库的代码按 MIT 许可开源。第三方库、语音模型、字体和品牌素材保留各自的授权与署名。
+
+## 反馈
 
 问题反馈：[wsygxb@qq.com](mailto:wsygxb@qq.com)
 

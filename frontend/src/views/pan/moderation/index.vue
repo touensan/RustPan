@@ -1,50 +1,63 @@
 <template>
   <div class="app-container moderation-page">
-    <header class="page-heading"><div><h1>安全审核</h1><p>核对文件风险、处理申诉，所有人工决定均保留审核记录。</p></div><el-button :icon="Refresh" :loading="loading" @click="refresh">刷新</el-button></header>
-    <el-alert v-if="error" class="notice" :title="error" type="error" :closable="false" show-icon />
-    <section v-if="overview" class="overview" aria-label="审核概况"><button v-for="item in summaryItems" :key="item.status" type="button" class="summary-item" @click="filterStatus(item.status)"><span>{{ item.label }}</span><strong>{{ countStatus(item.status) }}</strong></button></section>
-    <el-tabs v-model="tab" @tab-change="switchTab">
+    <header class="page-heading"><div><h1>安全审核</h1><p>核对文件风险、处理申诉，所有人工决定均保留审核记录。</p></div></header>
+    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+    <section v-if="overview" class="stat-strip" aria-label="审核概况"><button v-for="item in summaryItems" :key="item.status" type="button" :class="{ 'is-active': tab === 'files' && status === item.status }" @click="filterStatus(item.status)"><span>{{ item.label }}</span><strong>{{ countStatus(item.status) }}</strong></button></section>
+    <el-tabs v-model="tab" class="page-tabs" @tab-change="switchTab">
       <el-tab-pane label="文件审核" name="files" /><el-tab-pane label="检测记录" name="scans" /><el-tab-pane label="申诉复核" name="appeals" /><el-tab-pane v-if="canConfig" label="规则与配置" name="config" />
     </el-tabs>
-    <template v-if="tab !== 'config'">
-      <el-form inline class="filters" @submit.prevent="search">
-        <el-form-item v-if="tab !== 'appeals'" label="综合检索"><el-input v-model="keyword" placeholder="名称、文件ID、新旧hash、描述或规则" clearable maxlength="180" @keyup.enter="search" /></el-form-item>
-        <el-form-item label="状态"><el-select v-model="status" clearable placeholder="全部状态" @change="statusChanged"><template v-if="tab === 'appeals'"><el-option label="等待复核" value="pending" /><el-option label="申诉通过" value="approved" /><el-option label="申诉驳回" value="rejected" /></template><template v-else><el-option v-for="item in securityOptions" :key="item.value" :label="item.label" :value="item.value" /></template></el-select></el-form-item>
-        <el-form-item v-if="tab === 'files'" label="排序"><el-select v-model="sort" aria-label="审核文件排序" @change="sortChanged"><el-option label="最近上传" value="latest" /><el-option label="最近30天下载最多" value="recent_downloads" /><el-option label="队列：下一个优先" value="queue_next" /><el-option label="队列：最后一个优先" value="queue_last" /></el-select></el-form-item>
-        <template v-if="tab !== 'appeals' && advancedFilters"><el-form-item label="来源"><el-select v-model="source" clearable placeholder="全部来源"><el-option v-for="item in sourceOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item><el-form-item label="风险"><div class="risk-range"><el-input-number v-model="riskMin" :min="0" :max="1" :step="0.1" :precision="1" controls-position="right" placeholder="最低" /><span>—</span><el-input-number v-model="riskMax" :min="0" :max="1" :step="0.1" :precision="1" controls-position="right" placeholder="最高" /></div></el-form-item><el-form-item label="检测时间"><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" /></el-form-item></template>
-        <el-form-item><el-button type="primary" :icon="Search" @click="search">搜索</el-button><el-button @click="reset">重置</el-button><el-button v-if="tab !== 'appeals'" link type="primary" :aria-expanded="advancedFilters" @click="advancedFilters = !advancedFilters">{{ advancedFilters ? '收起筛选' : '更多筛选' }}{{ advancedFilterActive ? ' · 已设置' : '' }}</el-button></el-form-item>
-      </el-form>
-      <div v-loading="loading" class="record-list">
+    <section v-if="tab !== 'config'" class="list-card" :class="{ 'has-selection': tab === 'files' && selectedIds.length }">
+      <form class="list-tools" @submit.prevent>
+        <el-input v-if="tab !== 'appeals'" v-model="keyword" class="tools-search" placeholder="名称、编号、hash、描述或规则" aria-label="综合检索" clearable maxlength="180" enterkeyhint="search" @keyup.enter="search" @clear="search"><template #prefix><WyIcon :d="iSearch" /></template></el-input>
+        <el-select v-model="status" clearable placeholder="全部状态" aria-label="审核状态" @change="statusChanged"><template v-if="tab === 'appeals'"><el-option label="等待复核" value="pending" /><el-option label="申诉通过" value="approved" /><el-option label="申诉驳回" value="rejected" /></template><template v-else><el-option v-for="item in securityOptions" :key="item.value" :label="item.label" :value="item.value" /></template></el-select>
+        <el-select v-if="tab === 'files'" v-model="sort" aria-label="审核文件排序" @change="sortChanged"><el-option label="最近上传" value="latest" /><el-option label="最近30天下载最多" value="recent_downloads" /><el-option label="队列：下一个优先" value="queue_next" /><el-option label="队列：最后一个优先" value="queue_last" /></el-select>
+        <el-button v-if="tab !== 'appeals'" :aria-expanded="advancedFilters" @click="advancedFilters = !advancedFilters">{{ advancedFilters ? '收起筛选' : '更多筛选' }}<i v-if="advancedFilterActive" class="filter-dot" /></el-button>
+        <div class="tools-end"><el-button link type="primary" @click="reset">重置</el-button><button class="icon-btn" type="button" aria-label="刷新" title="刷新" :disabled="loading" @click="refresh"><WyIcon :d="iRefresh" /></button></div>
+      </form>
+      <div v-if="tab !== 'appeals' && advancedFilters" class="more-filters">
+        <label><span>来源</span><el-select v-model="source" clearable placeholder="全部来源"><el-option v-for="item in sourceOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
+        <div><span>风险</span><div class="risk-range"><el-input-number v-model="riskMin" :min="0" :max="1" :step="0.1" :precision="1" controls-position="right" placeholder="最低" aria-label="最低风险" /><i>—</i><el-input-number v-model="riskMax" :min="0" :max="1" :step="0.1" :precision="1" controls-position="right" placeholder="最高" aria-label="最高风险" /></div></div>
+        <div class="date-filter"><span>检测时间</span><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" /></div>
+        <el-button type="primary" @click="search">应用筛选</el-button>
+      </div>
+      <div v-if="tab === 'files' && canReview && files.length" class="pick-row" :class="{ 'is-picked': selectedIds.length }">
+        <el-checkbox :model-value="pageSelected" :indeterminate="selectedIds.length > 0 && !pageSelected" @change="togglePage">{{ selectedIds.length ? `已选 ${selectedIds.length} 个文件` : '选择本页' }}</el-checkbox>
+        <div v-if="selectedIds.length"><el-button link type="primary" @click="selectedIds=[]">清空</el-button><el-button size="small" type="primary" @click="openBatchReview">批量审核</el-button></div>
+      </div>
+      <div v-loading="loading" class="row-list">
         <template v-if="tab === 'files'">
-          <div v-if="canReview && files.length" class="batch-toolbar">
-            <el-checkbox :model-value="pageSelected" :indeterminate="selectedIds.length > 0 && !pageSelected" @change="togglePage">选择本页</el-checkbox>
-            <span class="secondary">已选 {{ selectedIds.length }} 个文件</span>
-            <el-button size="small" :disabled="!selectedIds.length" @click="selectedIds=[]">清空</el-button>
-            <el-button size="small" type="primary" :disabled="!selectedIds.length" @click="openBatchReview">批量审核</el-button>
-          </div>
-          <el-empty v-if="!files.length" :description="emptyLabel" />
-          <article v-for="file in files" :key="file.fileId" class="record file-row">
+          <el-empty v-if="!files.length" :description="emptyLabel" :image-size="72" />
+          <article v-for="file in files" :key="file.fileId" class="row-item file-row">
             <el-checkbox v-if="canReview" :model-value="selectedIds.includes(file.fileId)" :aria-label="`选择 ${file.name}`" @change="value => toggleFile(file.fileId, !!value)" />
-            <div class="record-main"><strong :title="file.name">{{ file.name }}</strong><p class="secondary" :title="`文件编号 ${file.fileId}`">{{ formatFileSize(file.byteSize) }} · 用户 {{ file.userId ?? '游客' }} · {{ displayTime(file.createdAt) }}<template v-if="file.queueRank"> · 当前队列第 {{ file.queueRank }} 位</template></p><p class="file-summary" :title="moderationDescription(file.securitySummary?.description)">{{ moderationDescription(file.securitySummary?.description) }}</p></div>
-            <el-tag :type="fileStatus(file).type">{{ fileStatus(file).label }}</el-tag>
-            <div class="row-actions"><el-button link type="primary" @click="openEvidence(file.fileId, file.name)">检测证据</el-button><el-button link type="primary" @click="openPublicDetail(file)">详情页</el-button><template v-if="canReview"><el-button link type="primary" @click="openPreview(file)">预览</el-button><el-button link type="success" :loading="busyId === file.fileId" @click="quickReview(file, 'approve')">通过</el-button><el-button link type="danger" :loading="busyId === file.fileId" @click="confirmBlock(file)">封禁</el-button><el-button link :loading="busyId === file.fileId" @click="rescan(file)">重新检测</el-button></template></div>
+            <FileTile :name="file.name" :size="42" />
+            <div class="row-main"><strong :title="file.name">{{ file.name }}</strong><p :title="`文件编号 ${file.fileId}`">{{ formatFileSize(file.byteSize) }} · 用户 {{ file.userId ?? '游客' }} · {{ displayTime(file.createdAt) }}<template v-if="file.queueRank"> · 当前队列第 {{ file.queueRank }} 位</template></p><p class="file-summary" :title="moderationDescription(file.securitySummary?.description)">{{ moderationDescription(file.securitySummary?.description) }}</p></div>
+            <el-tag size="small" :type="fileStatus(file).type">{{ fileStatus(file).label }}</el-tag>
+            <div class="row-side"><template v-if="canReview"><el-button link type="primary" @click="openPreview(file)">预览</el-button></template><el-button link type="primary" @click="openPublicDetail(file)">详情页</el-button><template v-if="canReview"><el-button link type="success" :loading="busyId === file.fileId" @click="quickReview(file, 'approve')">通过</el-button><el-button link type="danger" :loading="busyId === file.fileId" @click="confirmBlock(file)">封禁</el-button></template><RowMenu :items="fileItems" :label="`${file.name} 的更多操作`" @select="key => key === 'rescan' ? rescan(file) : openEvidence(file.fileId, file.name)" /></div>
           </article>
         </template>
         <template v-else-if="tab === 'scans'">
-          <el-empty v-if="!scans.length" :description="emptyLabel" />
-          <article v-for="scan in scans" :key="scan.scanId" class="record"><div class="card-title"><strong>{{ scan.fileName || `检测 #${scan.scanId}` }}</strong><el-tag :type="statusTag(scan.status).type">{{ statusTag(scan.status).label }}</el-tag></div><p class="identifier">{{ scan.fileId }}<template v-if="scan.md5"> · MD5 {{ scan.md5 }}</template></p><p class="scan-reason">{{ moderationDescription(scan.description || scan.reason) }}</p><div class="record-footer"><span class="secondary">{{ sourceLabel(scan.source) }}{{ scan.provider ? ` · ${scan.provider}` : '' }} · 风险 {{ Number(scan.riskScore).toFixed(2) }} · {{ displayTime(scan.createdAt) }}</span><el-button link type="primary" @click="showScan(scan)">查看证据</el-button></div></article>
+          <el-empty v-if="!scans.length" :description="emptyLabel" :image-size="72" />
+          <article v-for="scan in scans" :key="scan.scanId" class="row-item is-stack">
+            <FileTile :name="scan.fileName || ''" :size="42" />
+            <div class="row-main"><div class="row-title"><strong :title="scan.fileName || ''">{{ scan.fileName || `检测 #${scan.scanId}` }}</strong><el-tag size="small" :type="statusTag(scan.status).type">{{ statusTag(scan.status).label }}</el-tag></div><p class="file-summary">{{ moderationDescription(scan.description || scan.reason) }}</p><p :title="`${scan.fileId}${scan.md5 ? ` · MD5 ${scan.md5}` : ''}`">{{ sourceLabel(scan.source) }}{{ scan.provider ? ` · ${scan.provider}` : '' }} · 风险 {{ Number(scan.riskScore).toFixed(2) }} · {{ displayTime(scan.createdAt) }}</p></div>
+            <div class="row-side"><el-button link type="primary" @click="showScan(scan)">查看证据</el-button></div>
+          </article>
         </template>
         <template v-else>
-          <el-empty v-if="!appeals.length" :description="emptyLabel" />
-          <article v-for="appeal in appeals" :key="appeal.appealId" class="record"><div class="card-title"><strong>{{ appeal.name || '文件已删除' }}</strong><el-tag :type="appealStatus(appeal.status).type">{{ appealStatus(appeal.status).label }}</el-tag></div><p class="secondary">申诉 #{{ appeal.appealId }} · 用户 {{ appeal.userId }} · {{ displayTime(appeal.createdAt) }}</p><p class="scan-reason">{{ appeal.reason }}</p><SecuritySummary :summary="appeal.securitySummary" compact class="file-security" /><p v-if="appeal.reviewNote" class="review-note">复核说明：{{ appeal.reviewNote }}</p><div class="record-footer"><el-button link type="primary" @click="openEvidence(appeal.fileId, appeal.name || appeal.fileId)">文件检测记录</el-button><div v-if="canReview && appeal.status === 'pending'" class="row-actions"><el-button link type="primary" :loading="downloading === appeal.fileId" @click="reviewDownload({ fileId: appeal.fileId, name: appeal.name || appeal.fileId })">审查下载</el-button><el-button type="primary" size="small" @click="openAppealReview(appeal)">处理申诉</el-button></div><span v-else class="secondary">{{ displayTime(appeal.reviewedAt) }}</span></div></article>
+          <el-empty v-if="!appeals.length" :description="emptyLabel" :image-size="72" />
+          <article v-for="appeal in appeals" :key="appeal.appealId" class="row-item is-top is-stack">
+            <FileTile :name="appeal.name || ''" :size="42" />
+            <div class="row-main"><div class="row-title"><strong :title="appeal.name || ''">{{ appeal.name || '文件已删除' }}</strong><el-tag size="small" :type="appealStatus(appeal.status).type">{{ appealStatus(appeal.status).label }}</el-tag></div><p>申诉 #{{ appeal.appealId }} · 用户 {{ appeal.userId }} · {{ displayTime(appeal.createdAt) }}</p><p class="row-text">{{ appeal.reason }}</p><div class="appeal-security"><SecuritySummary :summary="appeal.securitySummary" compact quiet /></div><p v-if="appeal.reviewNote" class="row-text">复核说明：{{ appeal.reviewNote }}</p></div>
+            <div class="row-side"><template v-if="canReview && appeal.status === 'pending'"><el-button type="primary" size="small" @click="openAppealReview(appeal)">处理申诉</el-button></template><span v-else class="cell-muted">{{ displayTime(appeal.reviewedAt) }}</span><RowMenu :items="appealItems(appeal)" :disabled="downloading === appeal.fileId" :label="`申诉 ${appeal.appealId} 的更多操作`" @select="key => key === 'download' ? reviewDownload({ fileId: appeal.fileId, name: appeal.name || appeal.fileId }) : openEvidence(appeal.fileId, appeal.name || appeal.fileId)" /></div>
+          </article>
         </template>
       </div>
-      <div class="pagination"><span class="secondary">共 {{ total }} 条</span><el-select v-model="pageSize" aria-label="每页数量" @change="search"><el-option v-for="size in [5,10,20,50,100,200]" :key="size" :value="size" :label="`${size} 条/页`" /></el-select><el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" :pager-count="5" layout="prev, pager, next, jumper" @current-change="load" /></div>
-    </template>
+      <div v-if="total" class="pagination"><span class="secondary">共 {{ total }} 条</span><el-select v-model="pageSize" aria-label="每页数量" @change="search"><el-option v-for="size in [5,10,20,50,100,200]" :key="size" :value="size" :label="`${size} 条/页`" /></el-select><el-pagination v-model:current-page="page" hide-on-single-page :page-size="pageSize" :total="total" :pager-count="5" layout="prev, pager, next, jumper" @current-change="load" /></div>
+    </section>
     <div v-else v-loading="loading" class="config-content">
       <el-card shadow="never"><template #header><div class="card-title"><strong>本地审核规则</strong><el-button type="primary" :icon="Plus" @click="openRule()">新增规则</el-button></div></template>
         <p class="secondary">命中已启用规则的文件审核未通过。</p><el-empty v-if="!rules.length" description="尚未添加自定义规则，内置风险检查仍然生效" :image-size="70" />
-        <article v-for="rule in rules" :key="rule.ruleId" class="rule-row"><div class="record-main"><strong>{{ rule.title }}</strong><p class="secondary">{{ matchLabels[rule.matchType] }}：{{ rule.matchValue }} · 未通过</p></div><el-tag :type="rule.enabled ? 'success' : 'info'">{{ rule.enabled ? '已启用' : '已停用' }}</el-tag><div class="row-actions"><el-button link type="primary" @click="openRule(rule)">编辑</el-button><el-button link type="danger" :loading="deletingRule === rule.ruleId" @click="removeRule(rule)">删除</el-button></div></article>
+        <article v-for="rule in rules" :key="rule.ruleId" class="row-item"><div class="row-main"><strong>{{ rule.title }}</strong><p>{{ matchLabels[rule.matchType] }}：{{ rule.matchValue }} · 未通过</p></div><el-tag :type="rule.enabled ? 'success' : 'info'">{{ rule.enabled ? '已启用' : '已停用' }}</el-tag><div class="row-side"><el-button link type="primary" @click="openRule(rule)">编辑</el-button><el-button link type="danger" :loading="deletingRule === rule.ruleId" @click="removeRule(rule)">删除</el-button></div></article>
       </el-card>
       <el-card v-if="config" shadow="never"><template #header><strong>模型审核设置</strong></template>
         <el-alert class="notice" title="检测服务暂时不可用时会自动重试。连续五次没有新进展，审核以未通过结案。" type="info" :closable="false" show-icon />
@@ -99,7 +112,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
+import FileTile from '@/components/FileTile.vue'
+import WyIcon from '@/components/WyIcon.vue'
+import RowMenu, { type RowMenuItem } from '@/components/RowMenu.vue'
+import { iDownload, iRefresh, iSearch, iShield } from '@/icons/line'
 import useUserStore from '@/store/modules/user'
 import SecuritySummary from '@/components/SecuritySummary.vue'
 import ManagementFileDetail from '@/components/ManagementFileDetail.vue'
@@ -131,6 +148,8 @@ const sourceLabels: Record<string, string> = { system: '检测失败记录', pol
 const sourceOptions = [{ value: 'policy', label: '自动访问策略' }, { value: 'manual', label: '人工复核' }, { value: 'local', label: '本地检测' }, { value: 'clamav', label: '病毒检测' }, { value: 'ai', label: '模型检测' }, { value: 'rule', label: '规则检测' }, { value: 'legacy', label: '旧系统记录' }]
 const sourceLabel = (source: string) => sourceLabels[source] || source
 const countStatus = (value: string) => Number(overview.value?.files.find(item => item.status === value)?.total || 0)
+const fileItems = computed<RowMenuItem[]>(() => [{ key: 'evidence', label: '检测证据', icon: iShield }, ...(canReview.value ? [{ key: 'rescan', label: '重新检测', icon: iRefresh }] : [])])
+const appealItems = (appeal: Appeal): RowMenuItem[] => [{ key: 'evidence', label: '文件检测记录', icon: iShield }, ...(canReview.value && appeal.status === 'pending' ? [{ key: 'download', label: '审查下载', icon: iDownload }] : [])]
 const matchLabels = { extension: '扩展名', filename: '文件名', text: '文件文字' }
 let revision = 0
 async function load() {
@@ -270,8 +289,98 @@ onBeforeUnmount(() => { ++revision; ++evidenceRevision; downloadController?.abor
 </script>
 
 <style scoped lang="scss">
-.file-security{margin-top:12px;padding-top:12px;border-top:1px solid var(--el-border-color-lighter)}
-.security-scope{font-size:13px;line-height:1.7;color:var(--el-text-color-secondary)}
-.moderation-page{min-width:0;color:var(--el-text-color-primary)}.page-heading,.card-title,.record-footer,.row-actions,.pagination,.file-row,.rule-row,.batch-toolbar{display:flex;align-items:center;gap:12px}.page-heading,.card-title,.record-footer{justify-content:space-between}.page-heading{margin-bottom:24px;flex-wrap:wrap}.page-heading h1{font-size:24px;margin:0 0 8px}.page-heading p{margin:0;font-size:13px;color:var(--el-text-color-secondary);line-height:1.7}.notice{margin-bottom:18px}.overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}.summary-item{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;border:1px solid var(--el-border-color-lighter);border-radius:6px;background:var(--el-bg-color);color:var(--el-text-color-primary);cursor:pointer;text-align:left}.summary-item:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:2px}.summary-item span{font-size:13px;color:var(--el-text-color-secondary)}.summary-item strong{font-size:28px;font-weight:600}.filters{margin-top:10px}.filters :deep(.el-input){width:220px}.filters :deep(.el-select){width:160px}.filters :deep(.el-date-editor){width:250px}.risk-range{display:flex;align-items:center;gap:6px}.risk-range :deep(.el-input-number){width:105px}.record-list{min-height:200px}.batch-toolbar{flex-wrap:wrap;margin-bottom:12px;padding:12px 14px;border:1px solid var(--el-border-color-lighter);border-radius:6px;background:var(--el-fill-color-lighter)}.record{padding:18px;border:1px solid var(--el-border-color-lighter);border-radius:6px;background:var(--el-bg-color);margin-bottom:12px}.record-main{flex:1;min-width:0}.record-main strong,.card-title strong,.dialog-filename{overflow-wrap:anywhere;line-height:1.5}.secondary{font-size:13px;line-height:1.7;color:var(--el-text-color-secondary)}.identifier{font:12px/1.5 monospace;color:var(--el-text-color-placeholder);overflow-wrap:anywhere;margin:6px 0 0}.row-actions{flex-wrap:wrap;gap:6px 12px}.row-actions .el-button+.el-button{margin-left:0}.file-row>.row-actions{max-width:330px;justify-content:flex-end}.file-row>.el-tag,.card-title>.el-tag{flex-shrink:0}.scan-reason,.review-note{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7}.review-note{padding:12px;background:var(--el-fill-color-light);border-radius:4px}.pagination{justify-content:flex-end;flex-wrap:wrap;margin-top:20px}.pagination>.el-select{width:110px}.config-content{display:grid;gap:20px}.rule-row{border-bottom:1px solid var(--el-border-color-lighter);padding:16px 0;flex-wrap:wrap}.rule-row:last-child{border-bottom:0}.provider-card{border:1px solid var(--el-border-color-lighter);border-radius:6px;padding:18px;margin-bottom:18px}.provider-card>.card-title{margin-bottom:18px}.provider-tests{border-top:1px solid var(--el-border-color-lighter);margin-top:20px;padding-top:20px}.provider-test-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.test-row{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--el-border-color-lighter)}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}.risk-confirm{height:auto;align-items:flex-start}.risk-confirm :deep(.el-checkbox__label){white-space:normal;line-height:1.7}.risk-confirm :deep(.el-checkbox__input){margin-top:4px}.evidence-list{min-height:120px}.evidence-list details{font-size:13px}.evidence-list summary{cursor:pointer;color:var(--el-color-primary);line-height:1.7}.evidence-list pre{font-size:12px;line-height:1.6;max-height:420px;overflow:auto;padding:12px;background:var(--el-fill-color-light);border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}.timeline{list-style:none;padding:0;margin:14px 0}.timeline li{position:relative;margin-left:8px;padding:0 0 14px 22px;border-left:2px solid var(--el-border-color)}.timeline li:before{content:"";position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--el-color-primary)}.timeline span{font-size:12px;color:var(--el-color-primary)}.timeline p{margin:4px 0 0;line-height:1.6;overflow-wrap:anywhere}.dialog-filename{font-size:15px;margin-top:0}.record-footer{flex-wrap:wrap}.config-content :deep(.el-form-item__content){min-width:0}@media(max-width:700px){.moderation-page{padding:16px}.page-heading h1{font-size:22px}.overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.summary-item{padding:14px;gap:7px}.summary-item strong{font-size:24px}.filters :deep(.el-form-item){display:flex;margin-right:0}.filters :deep(.el-form-item__content){flex:1;min-width:0}.filters :deep(.el-input),.filters :deep(.el-select),.filters :deep(.el-date-editor){width:100%}.risk-range{width:100%}.risk-range :deep(.el-input-number){width:calc(50% - 13px)}.file-row{flex-wrap:wrap;align-items:flex-start;padding:16px}.file-row>.record-main{flex-basis:calc(100% - 150px)}.file-row>.row-actions{max-width:none;width:100%;justify-content:flex-start}.record-footer{align-items:flex-start}.record{padding:16px}.card-title{align-items:flex-start}.form-grid{grid-template-columns:minmax(0,1fr);gap:0}.provider-card{padding:14px}.pagination{justify-content:center;gap:8px}.pagination :deep(.el-pagination){max-width:100%;padding:0}.rule-row>.record-main{flex-basis:calc(100% - 100px)}.config-content :deep(.el-card__body){padding:16px}.config-content :deep(.el-card__header){padding:16px}.config-content>.el-card{min-width:0}.moderation-page :deep(.el-tabs__content){padding:0}}
-@media(max-width:700px){.record-list{padding-right:4px}.record-list>.record{padding:12px;margin-bottom:8px}.file-security{margin-top:8px;padding-top:8px}.scan-reason,.review-note{line-height:1.55}.record-footer{gap:8px}}
+.card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.card-title strong, .dialog-filename { overflow-wrap: anywhere; line-height: 1.5; }
+.card-title > .el-tag { flex-shrink: 0; }
+.secondary { color: var(--wy-muted); font-size: 13px; line-height: 1.7; }
+.notice { margin-bottom: 16px; }
+.dialog-filename { margin-top: 0; font-size: 15px; }
+
+/* 筛选 */
+.filter-dot { width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--el-color-primary); }
+.more-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 0 0 12px; padding: 12px 14px 14px; border-radius: 12px; background: var(--wy-soft); }
+.more-filters > :is(label, div) { display: grid; gap: 4px; min-width: 0; }
+.more-filters > :is(label, div) > span { color: var(--wy-muted); font-size: 12.5px; }
+.more-filters .el-select { width: 160px; }
+.date-filter :deep(.el-date-editor) { width: 260px; }
+.more-filters > .el-button { margin-left: auto; }
+.risk-range { display: flex; align-items: center; gap: 6px; }
+.risk-range i { color: var(--wy-muted); font-style: normal; }
+.risk-range :deep(.el-input-number) { width: 100px; }
+
+/* 列表 */
+.pick-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 40px; padding: 0 12px; border-radius: 10px; background: var(--wy-soft); }
+.pick-row > div { display: flex; align-items: center; gap: 10px; }
+.pick-row .el-button { margin: 0; }
+.pick-row :deep(.el-checkbox__label) { color: var(--wy-muted); font-size: 13px; }
+.pick-row.is-picked :deep(.el-checkbox__label) { color: var(--wy-text); font-weight: 600; }
+.file-row > .el-checkbox { margin: 0 0 0 12px; }
+.file-row > .el-tag { min-width: 0; }
+.file-row .row-side { justify-content: flex-end; width: 236px; }
+.file-summary { display: -webkit-box !important; overflow: hidden; color: var(--wy-regular) !important; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.appeal-security { margin-top: 8px; }
+.appeal-security :deep(.security-description) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* 规则与配置 */
+.config-content { display: grid; gap: var(--wy-gap); }
+.config-content > .el-card { min-width: 0; }
+.config-content :deep(.el-form-item__content) { min-width: 0; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.provider-card { margin-bottom: 14px; padding: 16px 18px 4px; border: 1px solid var(--wy-line); border-radius: var(--wy-r-md); }
+.provider-card > .card-title { margin-bottom: 14px; }
+.provider-tests { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--wy-line); }
+.provider-tests .card-title p { margin: 2px 0 0; }
+.provider-test-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.provider-test-actions .el-button { margin: 0; }
+.test-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--wy-line); }
+.record-main { flex: 1; min-width: 0; }
+.record-main strong { overflow-wrap: anywhere; }
+.record-main p { margin: 2px 0 0; }
+.scan-reason { font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.identifier { margin: 6px 0 0; color: var(--wy-muted); font: 12px/1.5 monospace; overflow-wrap: anywhere; }
+
+/* 证据弹窗 */
+.record { padding: 14px 0; border-top: 1px solid var(--wy-line); }
+.record:first-child { border-top: 0; }
+.evidence-list { min-height: 120px; }
+.review-note, .security-scope { font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.review-note { padding: 10px 14px; border-radius: 10px; background: var(--wy-soft); white-space: pre-wrap; }
+.security-scope { color: var(--wy-muted); }
+.evidence-list details { font-size: 13px; }
+.evidence-list summary { color: var(--wy-accent-ink); line-height: 1.7; cursor: pointer; }
+.evidence-list pre { max-height: 420px; padding: 12px; overflow: auto; border-radius: 10px; background: var(--wy-soft); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.timeline { margin: 14px 0; padding: 0; list-style: none; }
+.timeline li { position: relative; margin-left: 6px; padding: 0 0 14px 20px; border-left: 1px solid var(--wy-border); }
+.timeline li::before { content: ''; position: absolute; top: 6px; left: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--wy-muted); }
+.timeline span { color: var(--wy-muted); font-size: 12px; }
+.timeline p { margin: 2px 0 0; line-height: 1.6; overflow-wrap: anywhere; }
+.record-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+
+@media (max-width: 1180px) {
+  .file-row { flex-wrap: wrap; }
+  .file-row > .row-main { flex: 1 1 240px !important; }
+  .file-row .row-side { flex: 1 1 100% !important; }
+}
+@media (max-width: 700px) {
+  .more-filters > :is(label, div), .more-filters .el-select { width: 100%; }
+  .risk-range :deep(.el-input-number) { flex: 1; width: auto; }
+  .date-filter :deep(.el-date-editor) { width: 100%; box-sizing: border-box; }
+  .more-filters > .el-button { width: 100%; margin: 0; }
+  .list-tools > .el-select { flex: 1 1 calc(50% - 4px); width: auto; }
+  .list-tools > .tools-search { flex-basis: 100%; }
+  .file-row { align-items: flex-start; gap: 10px; }
+  .file-row > .el-checkbox { height: 42px; margin: 0; }
+  .file-row > .row-main { flex: 1 1 calc(100% - 90px) !important; }
+  .file-row > .el-tag { margin: 1px 0 0 78px; }
+  .file-row .row-side { flex: 1 1 100% !important; justify-content: flex-start; padding-left: 78px; gap: 4px 16px !important; }
+  .file-row .row-side > :last-child { margin-left: auto; }
+  .file-summary { -webkit-line-clamp: 2; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .provider-card { padding: 14px 14px 2px; }
+  .card-title { align-items: flex-start; }
+}
+@media (max-width: 380px) {
+  .file-row > .el-tag { margin-left: 26px; }
+  .file-row .row-side { padding-left: 26px; gap: 4px 12px !important; }
+}
 </style>

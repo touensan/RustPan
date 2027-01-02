@@ -1,7 +1,6 @@
 <template>
-  <div class="pan-auth">
-    <section class="auth-card">
-      <a href="/" class="auth-brand"><img :src="'/admin/whiteyun.svg'" width="56" height="56" alt="Whiteyun" /></a>
+  <AuthShell split :title="title">
+      <nav v-if="!resetMode" class="wy-seg auth-switch" aria-label="登录或注册"><router-link to="/login">登录</router-link><router-link class="is-active" to="/register" aria-current="page">注册</router-link></nav>
       <h1 class="auth-title">{{ resetMode ? '找回密码' : '创建白云Rust外链网盘账号' }}</h1><p class="auth-subtitle">{{ resetMode ? '通过已验证邮箱设置新密码' : '验证邮箱后，即可使用你的网盘' }}</p>
       <el-alert v-if="error" class="auth-notice" :title="error" type="error" :closable="false" show-icon />
       <el-alert v-if="!available && config" class="auth-notice" :title="resetMode ? '当前认证模式暂不支持邮箱找回' : '当前暂未开放邮箱注册'" type="info" :closable="false" />
@@ -15,13 +14,12 @@
         <el-button class="auth-submit" size="large" type="primary" :loading="loading" @click="submit">{{ resetMode ? '设置新密码' : '验证并注册' }}</el-button>
       </el-form>
       <p v-if="!resetMode && config?.contact.termsText" class="auth-help">{{ config.contact.termsText }}</p>
-      <div class="auth-links"><router-link to="/login">返回登录</router-link><router-link v-if="!resetMode" to="/reset-password">找回密码</router-link></div>
-    </section>
-    <footer class="auth-footer">白云Rust外链网盘 · 你的文件，随时可用</footer>
-  </div>
+      <div class="auth-links"><router-link v-if="resetMode" to="/login">返回登录</router-link><router-link v-else to="/reset-password">找回密码</router-link></div>
+  </AuthShell>
 </template>
 
 <script setup lang="ts">
+import AuthShell from '@/components/AuthShell.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -32,6 +30,7 @@ import useUserStore from '@/store/modules/user'
 const route = useRoute(), router = useRouter(), user = useUserStore()
 const resetMode = computed(() => route.path === '/reset-password')
 const config = ref<PublicPanConfig | null>(null)
+const title = computed(() => (config.value?.site.title || '白云Rust外链网盘').split(/\s+[-–—|]\s+/)[0])
 const available = computed(() => !!config.value?.auth.enabled && config.value.auth.mode !== 'oauth_only' && (resetMode.value || config.value.auth.allowRegister))
 const formRef = ref<FormInstance>()
 const form = reactive({ username: '', email: '', password: '', confirmPassword: '', emailCode: '', uuid: '', code: '' })

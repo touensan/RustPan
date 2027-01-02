@@ -1,51 +1,51 @@
 <template>
   <div class="app-container storage-management">
-    <header class="page-heading"><div><h2>存储与迁移</h2><p>管理文件存储空间，检查连接并追踪迁移与回收结果。</p></div><el-button :loading="loading" @click="refresh">刷新数据</el-button></header>
+    <header class="page-heading"><div><h1>存储与迁移</h1><p>管理文件存储空间，检查连接并追踪迁移与回收结果。</p></div><button class="icon-btn" type="button" aria-label="刷新数据" title="刷新数据" :disabled="loading" @click="refresh"><WyIcon :d="iRefresh" /></button></header>
     <el-alert v-if="error" :title="error" type="error" :closable="false" class="notice" />
     <el-tabs v-model="tab" @tab-change="tabChanged">
       <el-tab-pane label="存储池" name="pools">
         <div class="panel-tools"><p>免费池与付费池独立计量。回收站中的文件仍占用物理空间。</p><el-button v-if="canEdit" type="primary" @click="editPool()">新增远端池</el-button></div>
         <div v-loading="loading" class="pool-grid">
-          <el-card v-for="item in pools" :key="item.poolKey" shadow="never" class="pool-card">
-            <div class="card-heading"><div><h3>{{ item.name }}</h3><span class="muted">{{ item.driver === 'local' ? '本地存储' : item.driver === 'quark' ? '夸克网盘' : 'R2 / S3' }} · {{ item.paidOnly ? '付费池' : '免费池' }}</span></div><el-tag :type="item.readOnly ? 'warning' : item.enabled ? 'success' : 'info'">{{ item.readOnly ? '只读保护' : item.enabled ? '启用' : '停用写入' }}</el-tag></div>
-            <div class="capacity"><strong>{{ bytes(Number(item.physicalBytes || 0)) }}</strong><span> / {{ Number(item.capacityBytes) ? bytes(Number(item.capacityBytes)) : '不限制容量' }}</span></div>
-            <el-progress v-if="Number(item.capacityBytes)" :percentage="percentage(item)" :status="percentage(item) >= 90 ? 'warning' : undefined" :show-text="false" />
-            <div class="pool-facts"><span>{{ item.objectCount || 0 }} 个对象</span><span>{{ item.referenceCount || 0 }} 个文件引用</span></div>
+          <article v-for="item in pools" :key="item.poolKey" class="pool-card">
+            <div class="card-heading"><span class="kind-tile"><WyIcon :d="item.driver === 'local' ? iStorage : iCloud" /></span><div><h3>{{ item.name }}</h3><span class="muted">{{ item.driver === 'local' ? '本地存储' : item.driver === 'quark' ? '夸克网盘' : 'R2 / S3' }} · {{ item.paidOnly ? '付费池' : '免费池' }}</span></div><el-tag size="small" :type="item.readOnly ? 'warning' : item.enabled ? 'success' : 'info'">{{ item.readOnly ? '只读保护' : item.enabled ? '启用' : '停用写入' }}</el-tag></div>
+            <div class="capacity"><strong>{{ bytes(Number(item.physicalBytes || 0)) }}</strong><span>/ {{ Number(item.capacityBytes) ? bytes(Number(item.capacityBytes)) : '不限制容量' }}</span></div>
+            <el-progress :percentage="Number(item.capacityBytes) ? percentage(item) : 0" :status="percentage(item) >= 90 ? 'warning' : undefined" :show-text="false" :stroke-width="5" />
+            <div class="pool-facts"><span><b>{{ item.objectCount || 0 }}</b> 个对象</span><span><b>{{ item.referenceCount || 0 }}</b> 个文件引用</span></div>
             <p class="form-note">{{ item.poolKey === 'free_local' ? '默认保存在服务器的数据目录中，升级时请一并备份。' : item.readOnly ? '历史只读来源，保留已有文件引用。' : item.poolKey === 'quark_free' ? '保存访客和普通用户上传的文件。' : item.fallbackPool ? '远端暂不可用时使用已配置的本地备用池。' : item.paidOnly ? '保存会员文件，按用户套餐计算个人额度。' : '保存普通文件。' }}</p>
-            <div class="card-actions"><el-button :loading="checking === item.poolKey" @click="checkHealth(item)">检查连接</el-button><el-button @click="showFiles(item.poolKey)">筛选文件</el-button><el-button @click="showObjects(item.poolKey)">查看对象</el-button><el-button v-if="canEdit" type="primary" plain @click="editPool(item)">配置</el-button></div>
-          </el-card>
+            <div class="card-actions"><el-button size="small" :loading="checking === item.poolKey" @click="checkHealth(item)">检查连接</el-button><el-button v-if="canEdit" size="small" @click="editPool(item)">配置</el-button><RowMenu :items="poolItems" :label="`${item.name} 的更多操作`" @select="key => key === 'files' ? showFiles(item.poolKey) : showObjects(item.poolKey)" /></div>
+          </article>
         </div>
         <el-empty v-if="!pools.length && !loading && !error" description="暂无存储池" />
       </el-tab-pane>
-      <el-tab-pane label="存储文件迁移" name="files">
+      <el-tab-pane label="存储文件迁移" name="files" class="list-card">
         <div class="panel-tools file-filters"><el-select v-model="filePool" clearable placeholder="全部存储池" aria-label="文件所在存储池" @change="resetFiles"><el-option v-for="p in pools" :key="p.poolKey" :label="p.name" :value="p.poolKey" /></el-select><el-input v-model="fileQuery" clearable placeholder="文件名或完整文件 ID" aria-label="文件名或文件 ID" @keyup.enter="resetFiles" /><el-input-number v-model="fileUserId" :min="0" :precision="0" placeholder="用户 ID，0 为全部" aria-label="用户 ID" /><el-button @click="resetFiles">筛选</el-button><el-checkbox v-model="includeDeleted" @change="resetFiles">包含回收站</el-checkbox></div>
         <div class="panel-tools"><p>每行是一个文件。迁移按对象执行：若多个文件共用同一对象，会一起迁移，提交前请查看引用数。</p><el-button v-if="canMigrate" type="primary" :disabled="!selectedFiles.length" @click="openFileMigration">迁移所选文件所在对象（{{ selectedFileObjectCount }}）</el-button></div>
-        <el-table v-loading="filesLoading" :data="files" stripe row-key="fileId" @selection-change="selectFiles"><el-table-column v-if="canMigrate" type="selection" width="45" :selectable="fileSelectable" /><el-table-column prop="name" label="文件名" min-width="180" show-overflow-tooltip /><el-table-column label="存储池" min-width="120"><template #default="{ row }">{{ poolName(row.storagePool) }}</template></el-table-column><el-table-column prop="userId" label="用户 ID" width="100" /><el-table-column label="大小" width="105"><template #default="{ row }">{{ bytes(Number(row.byteSize)) }}</template></el-table-column><el-table-column prop="refCount" label="共享引用" width="90" /><el-table-column label="状态" width="105"><template #default="{ row }">{{ row.deletedAt ? '回收站' : objectState(row.storageState) }}</template></el-table-column><el-table-column prop="fileId" label="文件 ID" min-width="180" show-overflow-tooltip /></el-table>
+        <el-table v-loading="filesLoading" :data="files" row-key="fileId" @selection-change="selectFiles"><el-table-column v-if="canMigrate" type="selection" width="45" :selectable="fileSelectable" /><el-table-column prop="name" label="文件名" min-width="180" show-overflow-tooltip /><el-table-column label="存储池" min-width="120"><template #default="{ row }">{{ poolName(row.storagePool) }}</template></el-table-column><el-table-column prop="userId" label="用户 ID" width="100" /><el-table-column label="大小" width="105"><template #default="{ row }">{{ bytes(Number(row.byteSize)) }}</template></el-table-column><el-table-column prop="refCount" label="共享引用" width="90" /><el-table-column label="状态" width="105"><template #default="{ row }">{{ row.deletedAt ? '回收站' : objectState(row.storageState) }}</template></el-table-column><el-table-column prop="fileId" label="文件 ID" min-width="180" show-overflow-tooltip /></el-table>
         <el-empty v-if="!files.length && !filesLoading" description="没有匹配文件" />
-        <div class="pagination"><el-pagination v-model:current-page="filePage" :page-size="10" :total="fileTotal" layout="total, prev, pager, next" :pager-count="5" @current-change="loadFiles" /></div>
+        <div v-if="fileTotal" class="pagination"><el-pagination v-model:current-page="filePage" :page-size="10" :total="fileTotal" layout="total, prev, pager, next" :pager-count="5" @current-change="loadFiles" /></div>
       </el-tab-pane>
-      <el-tab-pane label="存储对象" name="objects">
+      <el-tab-pane label="存储对象" name="objects" class="list-card">
         <div class="panel-tools"><el-select v-model="objectPool" clearable placeholder="全部存储池" aria-label="按存储池筛选" @change="resetObjects"><el-option v-for="p in pools" :key="p.poolKey" :label="p.name" :value="p.poolKey" /></el-select><div><el-button @click="loadObjects">刷新对象</el-button><el-button v-if="canMigrate" type="primary" :disabled="!selected.length" @click="openMigration">迁移所选 {{ selected.length || '' }}</el-button></div></div>
-        <el-table v-loading="objectsLoading" :data="objects" stripe row-key="objectId" @selection-change="selectObjects">
+        <el-table v-loading="objectsLoading" :data="objects" row-key="objectId" @selection-change="selectObjects">
           <el-table-column v-if="canMigrate" type="selection" width="45" :selectable="selectable" /><el-table-column prop="objectId" label="对象" width="90" /><el-table-column label="存储池" min-width="130"><template #default="{ row }">{{ poolName(row.storagePool) }}</template></el-table-column><el-table-column label="大小" width="115"><template #default="{ row }">{{ bytes(Number(row.byteSize)) }}</template></el-table-column><el-table-column prop="refCount" label="引用" width="75" /><el-table-column label="状态" width="110"><template #default="{ row }"><el-tag :type="row.readOnly ? 'warning' : row.storageState === 'ready' ? 'success' : 'info'">{{ row.readOnly ? '只读' : objectState(row.storageState) }}</el-tag></template></el-table-column><el-table-column prop="sha256" label="SHA256" min-width="180" show-overflow-tooltip /><el-table-column prop="verifiedAt" label="最近完整校验" min-width="170" />
         </el-table>
-        <div class="pagination"><el-pagination v-model:current-page="objectPage" :page-size="10" :total="objectTotal" layout="total, prev, pager, next" :pager-count="5" @current-change="loadObjects" /></div>
+        <div v-if="objectTotal" class="pagination"><el-pagination v-model:current-page="objectPage" :page-size="10" :total="objectTotal" layout="total, prev, pager, next" :pager-count="5" @current-change="loadObjects" /></div>
       </el-tab-pane>
       <el-tab-pane label="迁移队列" name="migrations">
         <div class="panel-tools"><p>R2 到夸克迁移采用两次流式读取与完整校验，不写入本机缓存；源文件会在安全回收期后再清理。</p><div><el-button v-if="canMigrate" type="primary" :loading="campaignStarting" @click="startCampaign">迁移非当前付费用户的 R2 文件</el-button><el-button :loading="jobsLoading" @click="loadJobs">刷新队列</el-button></div></div>
         <div v-loading="jobsLoading" class="record-list"><article v-for="job in jobs" :key="job.migrationId" class="record"><div class="record-title"><strong>#{{ job.migrationId }} · 对象 {{ job.objectId }}</strong><el-tag :type="job.status === 'completed' ? 'success' : job.status === 'failed' ? 'danger' : 'info'">{{ jobState(job.status) }}</el-tag></div><p>来源：{{ job.sourcePool ? poolName(job.sourcePool) : '待识别' }} → {{ poolName(job.targetPool) }} · {{ bytes(Number(job.transferBytes || 0)) }} / {{ bytes(Number(job.sourceBytes || 0)) }} · {{ job.transferPhase || 'pending' }} · 尝试 {{ job.attempts }} 次</p><p v-if="job.status === 'completed'">已切换 {{ job.movedReferences }} 个引用，目标摘要已完整核验。</p><p v-if="job.lastError" class="error-text">{{ job.lastError }}</p><div class="record-footer"><span>{{ job.createdAt }}</span><el-button v-if="job.status === 'failed' && canMigrate" type="primary" link :loading="retrying === job.migrationId" @click="retry(job)">重新迁移</el-button></div></article><el-empty v-if="!jobs.length && !jobsLoading" description="暂无迁移任务" /></div>
-        <div class="pagination"><el-pagination v-model:current-page="jobPage" :page-size="10" :total="jobTotal" layout="total, prev, pager, next" :pager-count="5" @current-change="loadJobs" /></div>
+        <div v-if="jobTotal" class="pagination"><el-pagination v-model:current-page="jobPage" :page-size="10" :total="jobTotal" layout="total, prev, pager, next" :pager-count="5" @current-change="loadJobs" /></div>
       </el-tab-pane>
       <el-tab-pane label="回收记录" name="logs">
         <div class="panel-tools"><p>查看系统清理与迁移审计；用户回收站引用和只读对象受保护。</p><div><el-button @click="loadLogs">刷新记录</el-button><el-button v-if="canEdit" :loading="collecting" @click="collect">回收无引用对象</el-button></div></div>
         <el-alert v-if="gcResult" :title="gcResult" type="success" :closable="false" class="notice" />
         <div v-loading="logsLoading" class="record-list"><article v-for="log in logs" :key="log.cleanupId" class="record"><div class="record-title"><strong>{{ logAction(log.action) }}</strong><span>{{ bytes(Number(log.byteSize)) }}</span></div><p>{{ poolName(log.poolKey) }} · 对象 {{ log.objectId || '—' }}<span v-if="log.fileId"> · 文件 {{ log.fileId }}</span></p><p class="muted">{{ log.createdAt }}</p></article><el-empty v-if="!logs.length && !logsLoading" description="暂无回收记录" /></div>
-        <div class="pagination"><el-pagination v-model:current-page="logPage" :page-size="10" :total="logTotal" layout="total, prev, pager, next" :pager-count="5" @current-change="loadLogs" /></div>
+        <div v-if="logTotal" class="pagination"><el-pagination v-model:current-page="logPage" :page-size="10" :total="logTotal" layout="total, prev, pager, next" :pager-count="5" @current-change="loadLogs" /></div>
       </el-tab-pane>
       <el-tab-pane v-if="canIntegrations" label="远端连接" name="connections">
         <div class="panel-tools"><p>访问密钥加密保存。已有实例的地址固定，换位置需新增连接并迁移。</p><div><el-button @click="editQuark()">新增夸克连接</el-button><el-button type="primary" @click="editInstance()">新增 R2 / S3 连接</el-button></div></div>
         <div v-loading="instancesLoading" class="record-list"><article v-for="item in instances" :key="item.legacyId" class="record"><div class="record-title"><strong>连接 {{ item.legacyId }} · {{ item.bucket }}</strong><el-tag :type="item.enabled ? 'success' : 'info'">{{ item.readOnly || item.publicExposure ? '只读来源' : item.enabled ? '启用' : '停用' }}</el-tag></div><p>{{ item.endpoint }}</p><p class="muted">对象前缀：{{ item.objectPrefix }}</p><el-button type="primary" link @click="editInstance(item)">编辑连接与密钥</el-button></article><el-empty v-if="!instances.length && !instancesLoading" description="先添加R2或S3连接，再创建对应存储池" /></div>
-        <div class="record-list"><article v-for="item in quarkInstances" :key="item.legacyId" class="record"><div class="record-title"><strong>夸克连接 {{ item.legacyId }}</strong><el-tag :type="item.enabled ? 'success' : 'info'">{{ item.readOnly ? '只读' : item.enabled ? '启用' : '停用' }}</el-tag></div><p>{{ item.endpoint }}</p><p class="muted">对象前缀：{{ item.objectPrefix }}</p><el-button type="primary" link @click="editQuark(item)">编辑连接与密码</el-button></article></div>
+        <div v-if="quarkInstances.length" class="record-list"><article v-for="item in quarkInstances" :key="item.legacyId" class="record"><div class="record-title"><strong>夸克连接 {{ item.legacyId }}</strong><el-tag :type="item.enabled ? 'success' : 'info'">{{ item.readOnly ? '只读' : item.enabled ? '启用' : '停用' }}</el-tag></div><p>{{ item.endpoint }}</p><p class="muted">对象前缀：{{ item.objectPrefix }}</p><el-button type="primary" link @click="editQuark(item)">编辑连接与密码</el-button></article></div>
       </el-tab-pane>
       <el-tab-pane v-if="canEdit" label="临时存储授权" name="assignments">
         <el-alert title="用于人工授予指定用户的临时存储池访问；到期后新上传使用免费池，原文件位置保持。" type="info" :closable="false" class="notice" />
@@ -74,6 +74,10 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import WyIcon from '@/components/WyIcon.vue'
+import RowMenu, { type RowMenuItem } from '@/components/RowMenu.vue'
+import { iBox, iCloud, iFiles, iRefresh, iStorage } from '@/icons/line'
+const poolItems: RowMenuItem[] = [{ key: 'files', label: '筛选文件', icon: iFiles }, { key: 'objects', label: '查看对象', icon: iBox }]
 import { ElMessage, ElMessageBox } from 'element-plus'
 import auth from '@/plugins/auth'
 import useUserStore from '@/store/modules/user'
@@ -138,11 +142,68 @@ onMounted(() => { void refresh() })
 </script>
 
 <style scoped lang="scss">
-.storage-management { max-width: 1380px; margin: 0 auto; color: var(--el-text-color-primary); }
-.page-heading,.panel-tools,.card-heading,.record-title,.record-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-.page-heading { margin-bottom:22px; h2 { margin:0 0 8px; font-size:22px; } p { margin:0; color:var(--el-text-color-secondary); line-height:1.6; } }
-.panel-tools { margin:12px 0 20px; p { color:var(--el-text-color-secondary); font-size:13px; line-height:1.7; margin:0; } >.el-select { width:230px; } >div { display:flex; gap:8px; flex-wrap:wrap; } }
-.file-filters { justify-content:flex-start; flex-wrap:wrap; >.el-input { width:min(280px,100%); } >.el-input-number { width:170px; } }
-.notice { margin-bottom:18px; }.public-overview{border:1px solid var(--el-color-primary-light-7);background:var(--el-color-primary-light-9);border-radius:10px;padding:18px;margin:12px 0 20px}.public-overview>div:first-child,.public-zones{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.public-overview>div:first-child{margin-bottom:12px}.public-overview p,.public-zones{font-size:13px;color:var(--el-text-color-secondary);line-height:1.7}.pool-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:18px; }.pool-card h3 { margin:0 0 8px; font-size:17px; overflow-wrap:anywhere; }.card-heading { align-items:flex-start; }.muted,.form-note,.pool-facts,.record p,.record-footer { color:var(--el-text-color-secondary); font-size:13px; }.capacity { margin:25px 0 15px; strong { font-size:25px; font-weight:600; } span { color:var(--el-text-color-secondary); font-size:13px; } }.pool-facts { display:flex; gap:20px; margin:16px 0; }.form-note { line-height:1.8; }.card-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; .el-button+.el-button { margin:0; } }.record-list { border:1px solid var(--el-border-color-light); border-radius:5px; padding:0 20px; }.record { padding:20px 0; border-bottom:1px solid var(--el-border-color-lighter); overflow-wrap:anywhere; &:last-child { border-bottom:0; } p { line-height:1.8; margin:10px 0; } }.error-text { color:var(--el-color-danger) !important; }.pagination { display:flex; justify-content:flex-end; margin:22px 0; overflow-x:auto; }.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 18px; }.switches { display:flex; gap:30px; }.assignment-form { display:flex; align-items:flex-end; flex-wrap:wrap; gap:16px; >.el-button { margin-bottom:18px; } }.preflight { margin:15px 0; max-height:300px; overflow-y:auto; p { line-height:1.8; } }:deep(.storage-dialog) { max-width:calc(100vw - 28px); }:deep(.el-select) { width:100%; }:deep(.el-input-number) { max-width:100%; }
-@media(max-width:680px) { .storage-management { padding:16px 12px; }.page-heading,.panel-tools { align-items:flex-start; flex-direction:column; }.page-heading h2 { font-size:20px; }.pool-grid { grid-template-columns:minmax(0,1fr); }.form-grid { grid-template-columns:1fr; }.record-list { padding:0 14px; }.record-title { align-items:flex-start; }.record-footer { flex-wrap:wrap; }.pagination { justify-content:flex-start; }.panel-tools>.el-select { width:100%; }.capacity strong { font-size:23px; }:deep(.el-card__body) { padding:18px; }.assignment-form { display:block; }:deep(.el-tabs__nav-wrap) { max-width:100%; } }
+.page-heading, .panel-tools, .record-title, .record-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.panel-tools { min-height: 36px; margin: 0 0 12px; }
+.panel-tools p { margin: 0; color: var(--wy-muted); font-size: 13px; line-height: 1.7; }
+.panel-tools > .el-select { width: 220px; }
+.panel-tools > div:not(.el-select, .el-input, .el-input-number) { display: flex; flex-wrap: wrap; gap: 8px; }
+.panel-tools .el-button { margin: 0; }
+.file-filters { flex-wrap: wrap; justify-content: flex-start; }
+.file-filters > .el-select { width: 170px; }
+.file-filters > .el-input { width: min(280px, 100%); }
+.file-filters > .el-input-number { width: 170px; }
+.notice { margin-bottom: 14px; }
+.muted, .record p, .record-footer { color: var(--wy-muted); font-size: 13px; }
+
+/* 存储池 */
+.pool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: var(--wy-gap); min-height: 120px; }
+.pool-card { max-width: 640px; display: flex; flex-direction: column; min-width: 0; padding: 18px 20px 16px; border-radius: var(--wy-r-lg); background: var(--wy-surface); box-shadow: var(--wy-shadow); }
+.card-heading { display: flex; align-items: center; gap: 12px; }
+.card-heading > div { flex: 1; min-width: 0; }
+.card-heading h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
+.card-heading .muted { display: block; line-height: 19px; }
+.capacity { display: flex; align-items: baseline; gap: 6px; margin: 16px 0 8px; }
+.capacity strong { font-size: 24px; font-weight: 650; line-height: 32px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.capacity span { color: var(--wy-muted); font-size: 13px; }
+.pool-facts { display: flex; gap: 18px; margin: 12px 0 2px; color: var(--wy-muted); font-size: 13px; }
+.pool-facts b { color: var(--wy-text); font-weight: 600; }
+.form-note { margin: 4px 0 0; color: var(--wy-muted); font-size: 13px; line-height: 1.7; }
+.card-actions { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 14px; }
+.card-actions .el-button { height: 32px; margin: 0; padding: 0 14px; border-radius: 9px; font-size: 13px; }
+.card-actions > :last-child { margin-left: auto; }
+
+/* 队列、回收、连接记录 */
+.record-list { margin-bottom: 12px; padding: 4px 20px; border-radius: var(--wy-r-lg); background: var(--wy-surface); box-shadow: var(--wy-shadow); }
+.record { padding: 14px 0; border-top: 1px solid var(--wy-line); overflow-wrap: anywhere; }
+.record:first-child { border-top: 0; }
+.record strong { font-size: 14px; font-weight: 600; }
+.record p { margin: 3px 0 0; line-height: 1.7; }
+.record-title { justify-content: flex-start; }
+.record-title > span { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.record-footer { margin-top: 4px; }
+.error-text { color: var(--wy-danger-ink) !important; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.switches { display: flex; gap: 30px; }
+.assignment-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 16px; margin-bottom: var(--wy-gap); padding: 18px 20px 2px; border-radius: var(--wy-r-lg); background: var(--wy-surface); box-shadow: var(--wy-shadow); }
+.assignment-form .el-form-item { min-width: 170px; }
+.assignment-form > .el-button { margin-bottom: 18px; }
+.preflight { max-height: 300px; margin: 15px 0; overflow-y: auto; }
+.preflight p { line-height: 1.8; }
+.public-overview { margin: 12px 0 20px; padding: 16px 18px; border-radius: var(--wy-r-md); background: var(--wy-soft); }
+.public-overview > div:first-child, .public-zones { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+.public-overview > div:first-child { margin-bottom: 12px; }
+.public-overview p, .public-zones { color: var(--wy-muted); font-size: 13px; line-height: 1.7; }
+:deep(.storage-dialog) { max-width: calc(100vw - 28px); }
+:deep(.el-select) { width: 100%; }
+:deep(.el-input-number) { max-width: 100%; }
+@media (max-width: 680px) {
+  .panel-tools { align-items: stretch; flex-direction: column; }
+  .panel-tools > :is(.el-select, .el-input, .el-input-number) { width: 100%; }
+  .pool-grid { grid-template-columns: minmax(0, 1fr); }
+  .pool-card { padding: 16px; border-radius: 16px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .record-list { padding: 2px 16px; border-radius: 16px; }
+  .record-footer { flex-wrap: wrap; }
+  .assignment-form { display: block; padding: 16px; border-radius: 16px; }
+}
 </style>

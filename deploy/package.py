@@ -25,6 +25,7 @@ def package(args):
     files = {name: ROOT / name for name in (
         'LICENSE', 'THIRD_PARTY_NOTICES.md', 'frontend/LICENSE',
         'docs/DEPENDENCY_LICENSES.txt',
+        'frontend/src/assets/fonts/LICENSE-Inter.txt',
     )}
     files['rustpan'] = args.server
     files['rustsite.json'] = ROOT / 'deploy/rustsite.json'

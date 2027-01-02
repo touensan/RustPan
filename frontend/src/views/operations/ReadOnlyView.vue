@@ -1,12 +1,25 @@
 <template>
-  <main class="support-view"><header><div><h1>只读模拟查看</h1><p>{{ session?.userName || '用户视图' }}<template v-if="session"> · ID {{ session.userId }}</template></p></div><div class="header-actions"><el-tag v-if="session" type="warning">剩余 {{ countdown }}</el-tag><el-button :icon="Close" :loading="closing" @click="close">结束模拟</el-button></div></header><el-alert title="当前窗口仅用于查看文件与下载，不允许修改用户资料、文件、交易或凭据。" type="info" :closable="false" show-icon /><el-alert v-if="error" :title="error" type="warning" :closable="false" show-icon />
-    <template v-if="session"><section v-if="profile || quota" class="support-summary"><el-card shadow="never"><strong>{{ profile?.nickName || profile?.userName || session.userName }}</strong><p>{{ profile?.email || '未绑定邮箱' }}</p><p>{{ quota?.groupName }}</p></el-card><el-card v-if="quota" shadow="never"><span>已用空间</span><strong class="capacity">{{ formatFileSize(quota.usedBytes) }} / {{ Number(quota.storageBytes) === 0 ? '不限' : formatFileSize(quota.storageBytes) }}</strong><p>上传中 {{ formatFileSize(quota.reservedBytes) }}</p></el-card></section><el-form inline class="filters" @submit.prevent="search"><el-form-item label="文件名称"><el-input v-model="keyword" placeholder="搜索此用户的文件" clearable @keyup.enter="search" /></el-form-item><el-form-item><el-button type="primary" :icon="Search" :loading="loading" @click="search">搜索</el-button><el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button></el-form-item></el-form><section v-loading="loading" class="files"><el-empty v-if="!files.length" description="没有可显示的文件" /><article v-for="file in files" :key="file.fileId" class="support-file"><el-icon><Document /></el-icon><div><strong>{{ file.name }}</strong><p>{{ formatFileSize(file.byteSize) }} · {{ formatPanTime(file.createdAt, false) }}</p></div><el-tag :type="fileStatus(file).type">{{ fileStatus(file).label }}</el-tag><el-button type="primary" link :disabled="!mayDownload(file)" :loading="downloading === file.fileId" @click="download(file)">下载</el-button></article></section><el-pagination v-model:current-page="page" :page-size="10" :total="total" :pager-count="5" layout="prev, pager, next" @current-change="load" /></template><el-empty v-else description="只读授权已结束，请从管理员页面重新发起。" />
+  <main class="app-container support-view">
+    <header class="page-heading"><div><h1>只读模拟查看</h1><p>{{ session?.userName || '用户视图' }}<template v-if="session"> · ID {{ session.userId }}</template></p></div><div class="header-actions"><el-tag v-if="session" type="warning">剩余 {{ countdown }}</el-tag><el-button :loading="closing" @click="close">结束模拟</el-button></div></header>
+    <el-alert title="当前窗口仅用于查看文件与下载，不允许修改用户资料、文件、交易或凭据。" type="info" :closable="false" show-icon />
+    <el-alert v-if="error" :title="error" type="warning" :closable="false" show-icon />
+    <template v-if="session">
+      <section v-if="profile || quota" class="stat-strip" aria-label="用户概况"><div><span>用户</span><strong>{{ profile?.nickName || profile?.userName || session.userName }}</strong><small>{{ profile?.email || '未绑定邮箱' }}</small></div><div v-if="quota"><span>用户组</span><strong>{{ quota.groupName }}</strong><small>上传中 {{ formatFileSize(quota.reservedBytes) }}</small></div><div v-if="quota"><span>已用空间</span><strong>{{ formatFileSize(quota.usedBytes) }}</strong><small>共 {{ Number(quota.storageBytes) === 0 ? '不限' : formatFileSize(quota.storageBytes) }}</small></div></section>
+      <section class="list-card">
+        <form class="list-tools" @submit.prevent><el-input v-model="keyword" class="tools-search" placeholder="搜索此用户的文件" aria-label="文件名称" clearable enterkeyhint="search" @keyup.enter="search" @clear="search"><template #prefix><WyIcon :d="iSearch" /></template></el-input><div class="tools-end"><span class="tools-note">共 {{ total }} 个文件</span><button class="icon-btn" type="button" aria-label="刷新" title="刷新" :disabled="loading" @click="load"><WyIcon :d="iRefresh" /></button></div></form>
+        <div v-loading="loading" class="row-list"><el-empty v-if="!files.length" description="没有可显示的文件" :image-size="72" /><article v-for="file in files" :key="file.fileId" class="row-item"><FileTile :name="file.name" :size="42" /><div class="row-main"><strong :title="file.name">{{ file.name }}</strong><p>{{ formatFileSize(file.byteSize) }} · {{ formatPanTime(file.createdAt, false) }}</p></div><el-tag size="small" :type="fileStatus(file).type">{{ fileStatus(file).label }}</el-tag><button class="icon-btn" type="button" :aria-label="`下载 ${file.name}`" title="下载" :disabled="!mayDownload(file) || downloading === file.fileId" @click="download(file)"><WyIcon :d="iDownload" /></button></article></div>
+        <div v-if="total > 10" class="pagination"><el-pagination v-model:current-page="page" hide-on-single-page :page-size="10" :total="total" :pager-count="5" layout="prev, pager, next" @current-change="load" /></div>
+      </section>
+    </template>
+    <section v-else class="list-card"><el-empty description="只读授权已结束，请从管理员页面重新发起。" /></section>
   </main>
 </template>
 <script setup lang="ts">
+import FileTile from '@/components/FileTile.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Close, Document, Refresh, Search } from '@element-plus/icons-vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iDownload, iRefresh, iSearch } from '@/icons/line'
 import { fileStatus, formatFileSize, mayDownload, type PanFile, type PanQuota } from '@/api/pan'
 import { formatPanTime } from '@/utils/pan-time'
 const storageKey = 'rustpan.operations.view'
@@ -31,4 +44,8 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => { ++revision; controllers.forEach(controller => controller.abort()); clearInterval(timer); session.value = undefined })
 </script>
-<style scoped>.support-view{max-width:1100px;margin:0 auto;padding:28px;color:var(--el-text-color-primary);min-width:0}.support-view header,.header-actions,.support-file{display:flex;align-items:center;gap:14px}.support-view header{justify-content:space-between;margin-bottom:24px;flex-wrap:wrap}.support-view h1{font-size:24px;margin:0 0 8px}.support-view header p,.support-view p{font-size:13px;line-height:1.7;color:var(--el-text-color-secondary);margin:0}.support-view .el-alert{margin-bottom:18px}.support-summary{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0}.support-summary p{margin-top:8px}.capacity{display:block;font-size:22px;margin-top:8px}.files{min-height:180px}.support-file{background:var(--el-bg-color);padding:18px;border:1px solid var(--el-border-color-lighter);border-radius:6px;margin-bottom:12px}.support-file>div{flex:1;min-width:0}.support-file strong{font-size:14px;line-height:1.6;overflow-wrap:anywhere}.support-file p{margin-top:6px}.support-file>.el-icon{color:var(--el-color-primary);font-size:24px}.support-file>.el-tag{flex-shrink:0}.support-view .el-pagination{justify-content:flex-end;margin-top:20px}@media(max-width:650px){.support-view{padding:16px}.support-view h1{font-size:22px}.support-summary{grid-template-columns:1fr}.support-file{flex-wrap:wrap;gap:12px;padding:16px}.support-file>div{flex-basis:calc(100% - 42px)}.filters :deep(.el-form-item){display:flex;margin-right:0}.filters :deep(.el-form-item__content){flex:1}.support-view .el-pagination{justify-content:center;padding:0}}</style>
+<style scoped>
+.support-view { max-width: 1040px !important; }
+.page-heading, .header-actions { display: flex; align-items: center; gap: 12px; }
+.page-heading { flex-wrap: wrap; justify-content: space-between; }
+</style>

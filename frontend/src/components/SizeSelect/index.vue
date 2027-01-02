@@ -1,9 +1,9 @@
 <template>
   <div>
     <el-dropdown trigger="click" @command="handleSetSize">
-      <div class="size-icon--style">
-        <svg-icon class-name="size-icon" icon-class="size" />
-      </div>
+      <button class="nav-tool" type="button" aria-label="布局大小">
+        <WyIcon :d="iSize" />
+      </button>
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item v-for="item of sizeOptions" :key="item.value" :disabled="size === item.value" :command="item.value">
@@ -17,6 +17,8 @@
 
 <script setup lang="ts">
 import useAppStore from "@/store/modules/app"
+import WyIcon from "@/components/WyIcon.vue"
+import { iSize } from "@/icons/line"
 
 interface SizeOption {
   label: string
@@ -40,11 +42,3 @@ function handleSetSize(size: 'large' | 'default' | 'small'): void {
   }, 1000)
 }
 </script>
-
-<style lang='scss' scoped>
-.size-icon--style {
-  font-size: 18px;
-  line-height: 50px;
-  padding-right: 7px;
-}
-</style>

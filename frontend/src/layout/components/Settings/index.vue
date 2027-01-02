@@ -139,7 +139,7 @@ const theme = ref<string>(settingsStore.theme)
 const sideTheme = ref<string>(settingsStore.sideTheme)
 const tagsViewPersist = ref(settingsStore.tagsViewPersist)
 const storeSettings = computed(() => settingsStore)
-const predefineColors = ref<string[]>(["#409EFF", "#ff4500", "#ff8c00", "#ffd700", "#90ee90", "#00ced1", "#1e90ff", "#c71585"])
+const predefineColors = ref<string[]>(["#1769e0", "#ff4500", "#ff8c00", "#ffd700", "#90ee90", "#00ced1", "#1e90ff", "#c71585"])
 
 /** 是否需要dynamicTitle */
 function dynamicTitleChange(): void {
@@ -191,7 +191,7 @@ function saveSetting(): void {
     proxy.$cache.local.remove('tags-view-visited')
   }
   const layoutSetting = {
-    "visualVersion": "whiteyun-1",
+    "visualVersion": "whiteyun-2",
     "navType": storeSettings.value.navType,
     "tagsView": storeSettings.value.tagsView,
     "tagsIcon": storeSettings.value.tagsIcon,
@@ -264,7 +264,7 @@ defineExpose({
       height: 100%;
       padding-top: 15px;
       padding-left: 24px;
-      color: #1890ff;
+      color: var(--el-color-primary);
       font-weight: 700;
       font-size: 14px;
     }

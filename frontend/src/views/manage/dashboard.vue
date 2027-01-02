@@ -1,37 +1,140 @@
 <template>
   <div class="app-container manage-dashboard" v-loading="loading">
-    <header class="dashboard-heading"><div><p>管理员工作台</p><h1>管理首页</h1><span>集中查看全站文件、用户和内容审核状态</span></div><el-button :icon="Refresh" :loading="loading" @click="load">刷新数据</el-button></header>
+    <header class="page-heading"><h1>管理首页</h1><el-button :loading="loading" @click="load"><WyIcon v-if="!loading" :d="iRefresh" /><span>刷新</span></el-button></header>
     <el-alert v-if="error" :title="error" type="warning" :closable="false" show-icon />
-    <section class="metric-grid">
-      <article v-if="canFiles"><div class="metric-icon blue"><el-icon><Files /></el-icon></div><div><span>全站文件</span><strong>{{ metrics.files }}</strong><router-link to="/manage/files">查看文件管理</router-link></div></article>
-      <article v-if="canUsers"><div class="metric-icon cyan"><el-icon><User /></el-icon></div><div><span>注册用户</span><strong>{{ metrics.users }}</strong><router-link to="/manage/users">查看用户管理</router-link></div></article>
-      <article v-if="canModeration"><div class="metric-icon amber"><el-icon><Warning /></el-icon></div><div><span>可能有风险</span><strong>{{ metrics.review }}</strong><router-link to="/manage/moderation">进入运营审核</router-link></div></article>
-      <article v-if="canModeration"><div class="metric-icon green"><el-icon><CircleCheck /></el-icon></div><div><span>检测队列</span><strong>{{ metrics.queue }}</strong><router-link to="/manage/moderation">查看处理状态</router-link></div></article>
+    <section class="panel metrics" aria-label="全站概况">
+      <router-link v-for="item in metricCards" :key="item.label" :to="item.to"><i class="kind-tile"><WyIcon :d="item.icon" /></i><span>{{ item.label }}</span><strong>{{ item.value.toLocaleString() }}</strong><small>{{ item.note }}</small></router-link>
     </section>
     <div class="dashboard-grid">
-      <el-card shadow="never" class="quick-card"><template #header><div class="card-title"><h2>快捷管理</h2><span>常用后台入口</span></div></template><div class="quick-grid"><router-link v-if="canFiles" to="/manage/files"><el-icon><Files /></el-icon><div><strong>文件管理</strong><span>维护文件与回收站</span></div></router-link><router-link v-if="canModeration" to="/manage/moderation"><el-icon><Warning /></el-icon><div><strong>运营审核</strong><span>处理风险文件与申诉</span></div></router-link><router-link v-if="canUsers" to="/manage/users"><el-icon><User /></el-icon><div><strong>用户管理</strong><span>账号、分组与 API Key</span></div></router-link><router-link v-if="canSiteSettings" to="/system/settings"><el-icon><Setting /></el-icon><div><strong>系统配置</strong><span>站点、登录、联络与邮件配置</span></div></router-link></div></el-card>
-      <el-card v-if="recentFiles.length" shadow="never" class="recent-card"><template #header><div class="card-title"><h2>最近文件</h2><router-link to="/manage/files">全部文件</router-link></div></template><div class="recent-list"><router-link v-for="item in recentFiles" :key="item.fileId" :to="`/manage/files?keyword=${encodeURIComponent(item.name)}`"><div><strong>{{ item.name }}</strong><span>{{ formatFileSize(item.byteSize) }}</span></div><el-tag size="small" effect="plain" :type="securityStatusInfo(item.securityStatus).type">{{ securityStatusInfo(item.securityStatus).label }}</el-tag></router-link></div></el-card>
+      <section v-if="canFiles" class="panel recent-panel">
+        <header><h2>最近文件</h2><el-button link type="primary" @click="router.push('/manage/files')">查看全部<WyIcon :d="iRight" class="more-arrow" /></el-button></header>
+        <el-empty v-if="!recentFiles.length" :description="loading ? '正在加载' : '还没有文件'" :image-size="72" />
+        <ul v-else>
+          <li class="recent-head" aria-hidden="true"><span>文件名称</span><span>上传者</span><span>上传时间</span><span>状态</span></li>
+          <li v-for="item in recentFiles" :key="item.fileId">
+            <router-link :to="`/manage/files?keyword=${encodeURIComponent(item.name)}`" class="recent-name"><FileTile :name="item.name" :size="40" /><span><strong :title="item.name">{{ item.name }}</strong><small>{{ formatFileSize(item.byteSize) }}</small></span></router-link>
+            <span class="recent-owner">{{ item.userId ? item.uploaderName || item.uploaderUserName || `用户 ${item.userId}` : '游客' }}</span>
+            <time>{{ item.createdAt ? formatPanTime(item.createdAt, false) : '—' }}</time>
+            <el-tag size="small" :type="securityStatusInfo(item.securityStatus).type">{{ securityStatusInfo(item.securityStatus).label }}</el-tag>
+          </li>
+        </ul>
+      </section>
+      <nav class="panel quick-panel" aria-label="快捷管理">
+        <h2>快捷管理</h2>
+        <router-link v-for="item in shortcuts" :key="item.to" :to="item.to"><i class="kind-tile"><WyIcon :d="item.icon" /></i><span><strong>{{ item.label }}</strong><small>{{ item.note }}</small></span><WyIcon :d="iRight" class="go" /></router-link>
+      </nav>
     </div>
   </div>
 </template>
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { CircleCheck, Files, Refresh, Setting, User, Warning } from '@element-plus/icons-vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iAlert, iFiles, iFolder, iReceipt, iRefresh, iRight, iSettings, iShield, iStorage, iTimer, iUsers } from '@/icons/line'
+import FileTile from '@/components/FileTile.vue'
 import auth from '@/plugins/auth'
 import useUserStore from '@/store/modules/user'
 import { formatFileSize, getPanFiles, type PanFile } from '@/api/pan'
 import { getModerationOverview } from '@/api/pan-moderation'
 import { getOperationsUsers } from '@/api/pan-operations'
 import { securityStatusInfo } from '@/utils/security-status'
+import { formatPanTime } from '@/utils/pan-time'
 const user=useUserStore(),router=useRouter(),loading=ref(false),error=ref(''),recentFiles=ref<PanFile[]>([])
 const canFiles=computed(()=>auth.hasPermi('pan:manage:file:list')),canUsers=computed(()=>auth.hasPermi('pan:manage:user:list')),canModeration=computed(()=>auth.hasPermi('pan:manage:moderation:list')),canSiteSettings=computed(()=>auth.hasPermi('pan:account:config:view'))
 const canManage=computed(()=>user.permissions.includes('*:*:*')||user.permissions.some(value=>value.startsWith('pan:manage:')||value==='pan:billing:manage'))
 const metrics=reactive({files:0,users:0,review:0,queue:0})
-async function load(){if(!canManage.value){void router.replace('/401');return}loading.value=true;error.value='';const jobs:Promise<void>[]=[];if(canFiles.value)jobs.push(getPanFiles({pageNum:1,pageSize:5,scope:'all'}).then(result=>{metrics.files=Number(result.total);recentFiles.value=result.rows}));if(canUsers.value)jobs.push(getOperationsUsers(1,1,'').then((result:any)=>{metrics.users=Number(result.total||result.data?.total||0)}));if(canModeration.value)jobs.push(getModerationOverview().then(result=>{metrics.review=result.files.filter(item=>item.status==='manual_review').reduce((sum,item)=>sum+Number(item.total),0);metrics.queue=result.queue.filter(item=>['pending','processing'].includes(item.status)).reduce((sum,item)=>sum+Number(item.total),0)}));const results=await Promise.allSettled(jobs);if(results.some(item=>item.status==='rejected'))error.value='部分管理数据暂时无法加载，其余数据已更新';loading.value=false}
+const metricCards=computed(()=>[
+  {label:'全站文件',value:metrics.files,note:'含所有用户',to:'/manage/files',icon:iFiles,show:canFiles.value},
+  {label:'注册用户',value:metrics.users,note:'账号总数',to:'/manage/users',icon:iUsers,show:canUsers.value},
+  {label:'可能有风险',value:metrics.review,note:'等待人工确认',to:'/manage/moderation',icon:iAlert,show:canModeration.value},
+  {label:'检测队列',value:metrics.queue,note:'排队与检测中',to:'/manage/moderation',icon:iTimer,show:canModeration.value},
+].filter(item=>item.show))
+const shortcuts=computed(()=>[
+  {label:'文件管理',note:'维护文件与回收站',to:'/manage/files',icon:iFolder,show:canFiles.value},
+  {label:'安全审核',note:'风险文件与申诉',to:'/manage/moderation',icon:iShield,show:canModeration.value},
+  {label:'用户管理',note:'账号、分组与余额',to:'/manage/users',icon:iUsers,show:canUsers.value},
+  {label:'存储管理',note:'线路、容量与迁移',to:'/manage/storage',icon:iStorage,show:auth.hasPermi('pan:manage:storage:list')},
+  {label:'套餐管理',note:'套餐、订单与兑换码',to:'/manage/billing',icon:iReceipt,show:auth.hasPermi('pan:billing:manage')},
+  {label:'系统配置',note:'站点、登录与邮件',to:'/system/settings',icon:iSettings,show:canSiteSettings.value},
+].filter(item=>item.show))
+async function load(){if(!canManage.value){void router.replace('/401');return}loading.value=true;error.value='';const jobs:Promise<void>[]=[];if(canFiles.value)jobs.push(getPanFiles({pageNum:1,pageSize:7,scope:'all'}).then(result=>{metrics.files=Number(result.total);recentFiles.value=result.rows}));if(canUsers.value)jobs.push(getOperationsUsers(1,1,'').then((result:any)=>{metrics.users=Number(result.total||result.data?.total||0)}));if(canModeration.value)jobs.push(getModerationOverview().then(result=>{metrics.review=result.files.filter(item=>item.status==='manual_review').reduce((sum,item)=>sum+Number(item.total),0);metrics.queue=result.queue.filter(item=>['pending','processing'].includes(item.status)).reduce((sum,item)=>sum+Number(item.total),0)}));const results=await Promise.allSettled(jobs);if(results.some(item=>item.status==='rejected'))error.value='部分管理数据暂时无法加载，其余数据已更新';loading.value=false}
 onMounted(load)
 </script>
 <style scoped>
-.manage-dashboard{display:grid;gap:20px}.dashboard-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px}.dashboard-heading p{color:var(--el-color-primary);font-size:13px;font-weight:650;margin:0 0 5px}.dashboard-heading h1{font-size:27px;margin:0 0 5px}.dashboard-heading span{font-size:13px;color:var(--el-text-color-secondary)}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.metric-grid article{display:flex;align-items:center;gap:14px;padding:19px;background:var(--el-bg-color);border:1px solid var(--el-border-color-lighter);border-radius:13px;box-shadow:0 8px 24px rgba(42,72,108,.06)}.metric-icon{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;font-size:24px;flex-shrink:0}.metric-icon.blue{background:#e7f1ff;color:#1677df}.metric-icon.cyan{background:#e6f8fb;color:#1595aa}.metric-icon.amber{background:#fff4dd;color:#d98713}.metric-icon.green{background:#e8f8ef;color:#25a867}.metric-grid article>div:last-child{min-width:0}.metric-grid span,.metric-grid strong,.metric-grid a{display:block}.metric-grid span{font-size:12px;color:var(--el-text-color-secondary)}.metric-grid strong{font-size:26px;margin:3px 0}.metric-grid a{font-size:11px;color:var(--el-color-primary)}.dashboard-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}.quick-card,.recent-card{border-radius:13px}.card-title{display:flex;align-items:center;justify-content:space-between}.card-title h2{font-size:16px;margin:0}.card-title span,.card-title a{font-size:12px;color:var(--el-text-color-secondary)}.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.quick-grid>a{display:flex;gap:13px;align-items:center;padding:17px;border:1px solid var(--el-border-color-lighter);border-radius:10px;color:var(--el-text-color-primary);background:var(--el-fill-color-lighter)}.quick-grid>a>.el-icon{font-size:23px;color:var(--el-color-primary)}.quick-grid strong,.quick-grid span{display:block}.quick-grid strong{font-size:14px;margin-bottom:4px}.quick-grid span{font-size:11px;color:var(--el-text-color-secondary)}.recent-list{display:grid}.recent-list>a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--el-border-color-lighter);color:var(--el-text-color-primary)}.recent-list>a:last-child{border:0}.recent-list div{min-width:0}.recent-list strong,.recent-list span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.recent-list strong{font-size:13px}.recent-list span{font-size:11px;color:var(--el-text-color-secondary);margin-top:4px}
-@media(max-width:1080px){.metric-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:760px){.dashboard-heading{align-items:flex-start;flex-direction:column}.metric-grid,.dashboard-grid,.quick-grid{grid-template-columns:1fr}.metric-grid{gap:10px}}
+.manage-dashboard { display: grid; gap: var(--wy-gap); }
+.manage-dashboard > * { min-width: 0; }
+#app .manage-dashboard > header { margin-bottom: 0; }
+#app .manage-dashboard > .el-alert { margin: 0; }
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.panel { min-width: 0; border-radius: var(--wy-r-lg); background: var(--wy-surface); box-shadow: var(--wy-shadow); }
+.metrics { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; padding: 8px; }
+.metrics a { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 14px; padding: 14px 16px; border-radius: 12px; color: var(--wy-text); transition: background .15s; }
+.metrics a:hover { background: var(--wy-soft); }
+.metrics a + a::before { content: ''; position: absolute; top: 18px; bottom: 18px; left: -1px; width: 1px; background: var(--wy-line); }
+.metrics a:focus-visible, .quick-panel a:focus-visible, .recent-name:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
+.metrics .kind-tile { --tile: 44px; grid-row: 1 / 4; }
+.metrics span { color: var(--wy-muted); font-size: 13px; line-height: 18px; }
+.metrics strong { font-size: 26px; font-weight: 650; line-height: 34px; letter-spacing: -.01em; }
+.metrics small { overflow: hidden; color: var(--wy-muted); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--wy-gap); align-items: stretch; }
+.recent-panel { padding: 16px 20px 8px; }
+.recent-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+h2 { margin: 0; }
+.more-arrow { margin-left: 2px; font-size: 14px; }
+.recent-panel ul { margin: 0; padding: 0; list-style: none; }
+.recent-panel li { display: grid; grid-template-columns: minmax(0, 1fr) 130px 140px 104px; align-items: center; gap: 16px; min-height: 60px; padding: 0 12px; border-bottom: 1px solid var(--wy-line); color: var(--wy-muted); font-size: 13px; }
+.recent-panel li:last-child { border-bottom: 0; }
+.recent-panel .recent-head { min-height: 36px; border: 0; border-radius: 10px; background: var(--wy-soft); font-size: 12.5px; }
+.recent-panel .el-tag { justify-self: start; }
+.recent-name { display: flex; align-items: center; gap: 12px; min-width: 0; border-radius: 10px; color: var(--wy-text); }
+.recent-name > span:last-child { min-width: 0; }
+.recent-name strong, .recent-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-name strong { font-size: 14px; font-weight: 600; line-height: 20px; }
+.recent-name small { color: var(--wy-muted); font-size: 12px; line-height: 18px; }
+.recent-name:hover strong { color: var(--wy-accent-ink); }
+.recent-owner { overflow: hidden; color: var(--wy-regular); text-overflow: ellipsis; white-space: nowrap; }
+.quick-panel { padding: 16px 10px 10px; }
+.quick-panel h2 { padding: 0 10px 8px; }
+.quick-panel a { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 12px; color: var(--wy-text); transition: background .15s; }
+.quick-panel a:hover { background: var(--wy-soft); }
+.quick-panel a:hover .kind-tile { background: var(--wy-soft-strong); }
+.quick-panel a > span { flex: 1; min-width: 0; }
+.quick-panel strong, .quick-panel small { display: block; }
+.quick-panel strong { font-size: 14px; font-weight: 600; line-height: 20px; }
+.quick-panel small { color: var(--wy-muted); font-size: 12px; line-height: 18px; }
+.quick-panel .go { color: var(--el-text-color-placeholder); font-size: 15px; }
+@media (max-width: 1180px) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .quick-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quick-panel h2 { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .metrics { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metrics a:nth-child(odd)::before { display: none; }
+  .metrics a:nth-child(n + 3)::after { content: ''; position: absolute; top: 0; right: 14px; left: 14px; height: 1px; background: var(--wy-line); }
+}
+@media (max-width: 700px) {
+  .manage-dashboard { --wy-gap: 12px; }
+  .panel { border-radius: 16px; }
+  .metrics { padding: 6px; }
+  .metrics a { gap: 0 10px; padding: 12px 10px; }
+  .metrics .kind-tile { --tile: 36px; }
+  .metrics strong { font-size: 22px; line-height: 28px; }
+  .recent-panel { padding: 14px 14px 4px; }
+  .recent-panel > header { margin-bottom: 2px; }
+  .recent-panel .recent-head { display: none; }
+  .recent-panel li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; min-height: 0; padding: 12px 0; }
+  .recent-owner { display: none; }
+  .recent-panel li:not(.recent-head) { position: relative; }
+  .recent-panel li time { position: absolute; bottom: 12px; left: 52px; padding-left: 68px; font-size: 12px; line-height: 18px; }
+  .recent-panel li .el-tag { grid-column: 2; grid-row: 1; }
+  .quick-panel { padding: 14px 6px 8px; }
+  .quick-panel a { gap: 10px; padding: 10px 8px; }
+  .quick-panel .kind-tile { --tile: 36px; }
+  .quick-panel .go { display: none; }
+}
+@media (max-width: 360px) {
+  .recent-panel li .el-tag { grid-row: 2; grid-column: 1; margin: 4px 0 0 52px; }
+  .recent-panel li time { bottom: auto; top: 32px; }
+}
 </style>

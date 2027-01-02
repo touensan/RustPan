@@ -142,11 +142,7 @@ function isActive(r: any): boolean {
 }
 
 function tagActiveStyle(tag: any): Record<string, string> {
-  if (!isActive(tag) || tagsViewStyle.value !== 'card') return {}
-  return {
-    "background-color": theme.value,
-    "border-color": theme.value
-  }
+  return {}
 }
 
 function isAffix(tag: any): boolean {
@@ -371,23 +367,23 @@ function handleScroll(): void {
 </script>
 
 <style lang="scss" scoped>
-$tags-bar-height: 34px;
+$tags-bar-height: 46px;
 
 .tags-view-container {
   height: $tags-bar-height;
   width: 100%;
-  background: var(--tags-bg, #fff);
-  border-bottom: 1px solid var(--tags-item-border, #d8dce5);
+  padding: 0 22px 6px;
+  background: var(--wy-bg);
   display: flex;
   align-items: center;
   overflow: hidden;
 
   $btn-width: 28px;
-  $btn-color: #71717a;
-  $btn-hover-bg: #f0f2f5;
-  $btn-hover-color: #303133;
+  $btn-color: var(--wy-muted);
+  $btn-hover-bg: var(--wy-soft-strong);
+  $btn-hover-color: var(--wy-text);
   $btn-disabled-color: #c0c4cc;
-  $divider: 1px solid var(--tags-item-border, #d8dce5);
+  $divider: 0;
 
   .tags-nav-btn {
     flex-shrink: 0;
@@ -395,7 +391,8 @@ $tags-bar-height: 34px;
     align-items: center;
     justify-content: center;
     width: $btn-width;
-    height: $tags-bar-height;
+    height: 34px;
+    border-radius: 10px;
     cursor: pointer;
     color: $btn-color;
     font-size: 13px;
@@ -426,18 +423,17 @@ $tags-bar-height: 34px;
       align-items: center;
       position: relative;
       cursor: pointer;
-      height: 26px;
-      line-height: 26px;
-      border: 1px solid var(--tags-item-border, #d8dce5);
-      color: var(--tags-item-text, #495060);
-      background: var(--tags-item-bg, #fff);
-      padding: 0 8px;
-      font-size: 12px;
-      margin-left: 5px;
-      border-radius: 3px;
+      height: 34px;
+      line-height: 34px;
+      border: 0;
+      color: var(--wy-muted);
+      background: var(--wy-surface);
+      padding: 0 13px;
+      font-size: 13px;
+      margin-left: 6px;
+      border-radius: 10px;
       text-decoration: none;
       vertical-align: middle;
-      padding-top: 2px !important;
 
       &:first-of-type { margin-left: 6px; }
       &:last-of-type  { margin-right: 15px; }
@@ -445,24 +441,9 @@ $tags-bar-height: 34px;
   }
 
   &:not(.tags-view-container--chrome) .tags-view-wrapper .tags-view-item.active {
-    background-color: #42b983;
-    color: #fff;
-    border-color: #42b983;
-
-    &::before {
-      content: '';
-      background: #fff;
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      position: relative;
-      margin-right: 5px;
-    }
-  }
-
-  &:not(.tags-view-container--chrome) .tags-view-wrapper .tags-view-item.active.has-icon::before {
-    content: none !important;
+    background: var(--wy-accent-pick);
+    color: var(--wy-accent-ink);
+    font-weight: 600;
   }
 
   .tags-action-dropdown {
@@ -476,7 +457,8 @@ $tags-bar-height: 34px;
     align-items: center;
     justify-content: center;
     width: $btn-width;
-    height: $tags-bar-height;
+    height: 34px;
+    border-radius: 10px;
     cursor: pointer;
     color: $btn-color;
     font-size: 13px;
@@ -500,13 +482,12 @@ $tags-bar-height: 34px;
     z-index: 3000;
     position: fixed;
     list-style-type: none;
-    padding: 5px 0;
-    border-radius: 4px;
-    font-size: 12px;
+    padding: 6px;
+    border-radius: 14px;
+    font-size: 13px;
     font-weight: 400;
-    color: var(--tags-item-text, #333);
-    box-shadow: 2px 2px 3px 0 rgba(0, 0, 0, .3);
-    border: 1px solid var(--el-border-color-light, #e4e7ed);
+    color: var(--wy-text);
+    box-shadow: var(--wy-shadow-pop);
 
     li {
       margin: 0;
@@ -514,13 +495,14 @@ $tags-bar-height: 34px;
       cursor: pointer;
 
       &:hover {
-        background: var(--tags-item-hover, #eee);
+        border-radius: 8px;
+        background: var(--wy-soft);
       }
     }
   }
 
   &.tags-view-container--chrome {
-    --chrome-strip-bg: #ffffff;
+    --chrome-strip-bg: var(--wy-bg);
     --chrome-strip-border: var(--el-border-color-lighter, #e4e7ed);
     --chrome-tab-active-bg: var(--el-color-primary-light-9);
     --chrome-tab-text: var(--el-text-color-regular, #606266);

@@ -6,7 +6,7 @@
     <el-tabs v-model="activeTab" class="settings-tabs">
       <el-tab-pane label="站点配置" name="site">
         <div class="setting-section">
-          <el-form ref="siteFormRef" :model="siteForm" :rules="siteRules" label-width="140px" :disabled="!settingsLoaded || loading || saving.site">
+          <el-form ref="siteFormRef" :model="siteForm" :rules="siteRules" label-position="top" :disabled="!settingsLoaded || loading || saving.site">
             <el-row :gutter="20">
               <el-col :xs="24" :lg="12">
                 <el-form-item label="站点标题" prop="title">
@@ -117,7 +117,7 @@
 
       <el-tab-pane label="支付配置" name="payment">
         <div class="setting-section">
-          <el-form ref="paymentFormRef" :model="paymentForm" :rules="paymentRules" label-width="130px" class="payment-form" :disabled="!settingsLoaded || loading || saving.payment">
+          <el-form ref="paymentFormRef" :model="paymentForm" :rules="paymentRules" label-position="top" class="payment-form" :disabled="!settingsLoaded || loading || saving.payment">
             <div class="payment-option-bar">
               <el-form-item label="启用支付" prop="enabled">
                 <el-switch v-model="paymentForm.enabled" />
@@ -237,7 +237,7 @@
 
       <el-tab-pane label="邮箱配置" name="mail">
         <div class="setting-section">
-          <el-form ref="mailFormRef" :model="mailForm" :rules="mailRules" label-width="140px" :disabled="!settingsLoaded || loading || saving.mail">
+          <el-form ref="mailFormRef" :model="mailForm" :rules="mailRules" label-position="top" :disabled="!settingsLoaded || loading || saving.mail">
             <el-row :gutter="20">
               <el-col :xs="24" :lg="8">
                 <el-form-item label="启用发信" prop="enabled">
@@ -697,19 +697,12 @@ loadSettings()
 
 <style scoped lang="scss">
 .system-settings {
-  .settings-tabs {
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color);
-    border-radius: 10px;
-    padding: 0 16px 16px;
-  }
-
   .setting-section {
-    border: 1px solid var(--el-border-color);
-    border-radius: 8px;
-    padding: 18px 18px 14px;
-    margin-top: 14px;
+    margin-bottom: 16px;
+    padding: 22px 24px 20px;
+    border-radius: var(--wy-r-lg);
     background: var(--el-bg-color);
+    box-shadow: var(--wy-shadow);
   }
 
   .form-actions {
@@ -717,8 +710,7 @@ loadSettings()
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
-    border-top: 1px solid var(--el-border-color-lighter);
-    padding-top: 14px;
+    padding-top: 6px;
   }
 
   .payment-option-bar {
@@ -765,19 +757,16 @@ loadSettings()
     width: 100%;
     min-height: 84px;
     padding: 12px 14px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 4px;
-    background: var(--el-bg-color);
+    border-radius: var(--wy-r-md);
+    background: var(--wy-soft);
     cursor: pointer;
-    transition: border-color 0.2s, background-color 0.2s;
+    transition: background-color 0.2s;
 
     &:hover {
-      border-color: var(--el-color-primary);
-      background: var(--el-color-primary-light-9);
+      background: var(--wy-soft-strong);
     }
 
     &.is-warning {
-      border-color: var(--el-color-warning);
       background: var(--el-color-warning-light-9);
     }
   }
@@ -789,16 +778,8 @@ loadSettings()
     flex: 0 0 56px;
     width: 56px;
     height: 56px;
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 4px;
-    background:
-      linear-gradient(45deg, #f6f7f9 25%, transparent 25%),
-      linear-gradient(-45deg, #f6f7f9 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, #f6f7f9 75%),
-      linear-gradient(-45deg, transparent 75%, #f6f7f9 75%);
-    background-color: var(--el-bg-color);
-    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-    background-size: 16px 16px;
+    border-radius: 12px;
+    background: var(--wy-surface);
     color: var(--el-text-color-secondary);
 
     img {
@@ -879,8 +860,8 @@ loadSettings()
     overflow: auto;
     margin: 0;
     padding: 10px;
-    border-radius: 4px;
-    background: var(--el-fill-color-light);
+    border-radius: 12px;
+    background: var(--wy-soft);
     color: var(--el-text-color-primary);
     font-size: 12px;
     line-height: 1.6;
@@ -891,14 +872,9 @@ loadSettings()
 
 @media (max-width: 768px) {
   .system-settings {
-    padding: 12px;
-
-    .settings-tabs {
-      padding: 0 10px 12px;
-    }
-
     .setting-section {
-      padding: 14px 10px 10px;
+      padding: 18px 16px 14px;
+      border-radius: 18px;
     }
 
     .form-actions {
@@ -912,10 +888,6 @@ loadSettings()
 
     .payment-actions {
       justify-content: flex-start;
-    }
-
-    :deep(.el-tabs__header) {
-      margin-bottom: 10px;
     }
 
     :deep(.el-form-item) {

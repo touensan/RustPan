@@ -1,6 +1,6 @@
 <template>
   <div class="account-management" :class="{ 'app-container': !embedded, 'is-embedded': embedded }">
-    <div v-if="!embedded" class="page-heading"><div><h2>账户与邮件配置</h2><p>设置注册登录方式、站点联络信息和验证邮件。</p></div><el-button v-if="canSystem" @click="router.push('/system/settings')">打开统一系统配置</el-button></div>
+    <div v-if="!embedded" class="page-heading"><div><h1>账户与邮件配置</h1><p>设置注册登录方式、站点联络信息和验证邮件。</p></div><el-button v-if="canSystem" @click="router.push('/system/settings')">打开统一系统配置</el-button></div>
     <el-alert v-if="canView && !canEdit" title="当前为只读配置；认证与站点联络信息由根管理员保存。" type="info" :closable="false" class="notice" />
     <el-tabs v-model="activeTab">
       <el-tab-pane v-if="canView" label="注册与登录" name="auth"><el-card shadow="never" v-loading="authLoading">
@@ -28,7 +28,7 @@
       </el-card></el-tab-pane>
       <el-tab-pane v-if="canMail" label="邮件发送记录" name="logs"><el-card shadow="never" v-loading="logsLoading">
         <div class="panel-tools"><p>查看发送队列、尝试次数和投递结果。</p><el-button @click="loadLogs">刷新记录</el-button></div><el-alert v-if="logsError" :title="logsError" type="error" :closable="false" />
-        <el-table class="desktop-logs" :data="logs" stripe><el-table-column prop="mailId" label="编号" width="85" /><el-table-column prop="userId" label="用户 ID" width="100" /><el-table-column label="用途" min-width="105"><template #default="{ row }">{{ purposeLabel(row.purpose) }}</template></el-table-column><el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column><el-table-column prop="attempts" label="次数" width="70" /><el-table-column prop="lastError" label="结果说明" min-width="180" show-overflow-tooltip /><el-table-column prop="createdAt" label="创建时间" min-width="165" /><el-table-column prop="sentAt" label="发送时间" min-width="165" /></el-table>
+        <el-table class="desktop-logs" :data="logs"><el-table-column prop="mailId" label="编号" width="85" /><el-table-column prop="userId" label="用户 ID" width="100" /><el-table-column label="用途" min-width="105"><template #default="{ row }">{{ purposeLabel(row.purpose) }}</template></el-table-column><el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column><el-table-column prop="attempts" label="次数" width="70" /><el-table-column prop="lastError" label="结果说明" min-width="180" show-overflow-tooltip /><el-table-column prop="createdAt" label="创建时间" min-width="165" /><el-table-column prop="sentAt" label="发送时间" min-width="165" /></el-table>
         <div class="mobile-logs"><article v-for="row in logs" :key="row.mailId" class="log-item"><div><strong>#{{ row.mailId }} · {{ purposeLabel(row.purpose) }}</strong><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></div><p>用户 {{ row.userId || '—' }} · 已尝试 {{ row.attempts }} 次</p><p>{{ row.createdAt }}</p><p v-if="row.lastError" class="error-text">{{ row.lastError }}</p></article><el-empty v-if="!logs.length && !logsLoading && !logsError" description="暂无发送记录" /></div>
         <div class="pagination"><el-pagination v-model:current-page="pageNum" v-model:page-size="pageSize" :total="total" :page-sizes="[5, 10, 20, 50, 100]" layout="total, sizes, prev, pager, next" :pager-count="5" @current-change="loadLogs" @size-change="sizeChanged" /></div>
       </el-card></el-tab-pane>
@@ -86,18 +86,38 @@ onMounted(async () => { await Promise.allSettled([...(canView.value ? [loadAuth(
 </script>
 
 <style scoped lang="scss">
-.account-management { max-width: 1380px; margin: 0 auto; color: var(--el-text-color-primary); }
-.account-management.is-embedded { max-width: none; margin-top: 14px; }
-.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; h2 { margin: 0 0 8px; font-size: 22px; } p { margin: 0; color: var(--el-text-color-secondary); line-height: 1.6; } }
-.notice { margin-bottom: 18px; }
-.settings-form { max-width: 740px; }
-.switch-grid { display: flex; gap: 26px; flex-wrap: wrap; }
-.form-note, .panel-tools p { font-size: 13px; line-height: 1.7; color: var(--el-text-color-secondary); width: 100%; margin: 8px 0; }
-.panel-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; p { width: auto; } > div { white-space: nowrap; } }
-.template-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--el-border-color-lighter); p { margin: 8px 0 0; color: var(--el-text-color-secondary); font-size: 13px; } > div:last-child { display: flex; align-items: center; gap: 15px; } strong { overflow-wrap: anywhere; } }
-.mail-preview { background: var(--el-fill-color-light); padding: 18px; border-radius: 6px; pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; line-height: 1.7; } }
-.pagination { margin-top: 22px; display: flex; justify-content: flex-end; overflow-x: auto; }
+.account-management.is-embedded { max-width: none; }
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.notice { margin-bottom: 14px; }
+.settings-form { max-width: 720px; }
+.settings-form .el-alert { margin-bottom: 16px; }
+.switch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; margin-bottom: 18px; }
+/* 开关单独成行：左边名称，右边开关 */
+.switch-grid > .el-form-item { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--wy-soft); }
+.switch-grid > .el-form-item :deep(.el-form-item__label) { margin: 0; padding: 0; line-height: 24px; }
+.switch-grid > .el-form-item :deep(.el-form-item__content) { flex: 0 0 auto; }
+.form-note, .panel-tools p { width: 100%; margin: 6px 0; color: var(--wy-muted); font-size: 13px; line-height: 1.7; }
+.panel-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.panel-tools p { width: auto; margin: 0; }
+.panel-tools > div { white-space: nowrap; }
+.template-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--wy-line); }
+.template-item strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.template-item p { margin: 2px 0 0; color: var(--wy-muted); font-size: 13px; }
+.template-item > div:last-child { display: flex; flex: 0 0 auto; align-items: center; gap: 14px; }
+.mail-preview { padding: 16px 18px; border-radius: 12px; background: var(--wy-soft); }
+.mail-preview pre { font-family: inherit; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mobile-logs { display: none; }
 :deep(.template-dialog) { max-width: calc(100vw - 28px); }
-@media (max-width: 680px) { .account-management { padding: 16px 12px; } .page-heading { align-items: flex-start; flex-direction: column; h2 { font-size: 20px; } } .panel-tools, .template-item { flex-direction: column; align-items: flex-start; } .desktop-logs { display: none; } .mobile-logs { display: block; } .log-item { padding: 16px 0; border-bottom: 1px solid var(--el-border-color-lighter); > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; } p { font-size: 13px; color: var(--el-text-color-secondary); overflow-wrap: anywhere; } .error-text { color: var(--el-color-danger); } } :deep(.el-card__body) { padding: 16px; } .pagination { justify-content: flex-start; } :deep(.el-pagination__sizes) { display: none; } }
+@media (max-width: 680px) {
+  .page-heading, .panel-tools, .template-item { align-items: flex-start; flex-direction: column; }
+  .template-item { gap: 6px; }
+  .desktop-logs { display: none; }
+  .mobile-logs { display: block; }
+  .log-item { padding: 13px 0; border-top: 1px solid var(--wy-line); }
+  .log-item > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .log-item strong { font-size: 14px; font-weight: 600; }
+  .log-item p { margin: 2px 0 0; color: var(--wy-muted); font-size: 13px; overflow-wrap: anywhere; }
+  .log-item .error-text { color: var(--wy-danger-ink); }
+  :deep(.el-pagination__sizes) { display: none; }
+}
 </style>

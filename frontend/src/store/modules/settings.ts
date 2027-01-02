@@ -8,17 +8,18 @@ const toggleDark = useToggle(isDark)
 
 const { sideTheme, showSettings, navType, tagsView, tagsViewPersist, tagsIcon, tagsViewStyle, fixedHeader, sidebarLogo, dynamicTitle, footerVisible, footerContent } = defaultSettings
 
-// Older default layouts adopt the Whiteyun theme once; custom colours survive.
+// 旧布局首次进入时换成新版外观：默认色更新、标签栏收起；用户自选的主题色保留。
 const storageSetting = (() => {
   try {
     const value = JSON.parse(localStorage.getItem('layout-setting') || '{}')
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
   } catch { return {} }
 })()
-if (storageSetting.visualVersion !== 'whiteyun-1') {
-  if (!storageSetting.theme || storageSetting.theme.toLowerCase() === '#409eff') storageSetting.theme = '#0768ca'
+if (storageSetting.visualVersion !== 'whiteyun-2') {
+  if (!storageSetting.theme || ['#409eff', '#0768ca'].includes(String(storageSetting.theme).toLowerCase())) storageSetting.theme = '#1769e0'
   storageSetting.sideTheme = 'theme-light'
-} 
+  storageSetting.tagsView = tagsView
+}
 
 interface SettingsState {
   title: string
@@ -43,7 +44,7 @@ const useSettingsStore = defineStore(
   {
     state: (): SettingsState => ({
       title: '',
-      theme: storageSetting.theme || '#0768ca',
+      theme: storageSetting.theme || '#1769e0',
       sideTheme: storageSetting.sideTheme || sideTheme,
       showSettings: showSettings,
       navType: storageSetting.navType === undefined ? navType : storageSetting.navType,

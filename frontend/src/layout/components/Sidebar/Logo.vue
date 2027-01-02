@@ -27,17 +27,19 @@ const getLogoBackground = computed(() => {
     return 'var(--sidebar-bg)'
   }
   if (settingsStore.navType == 3) {
-    return variables.menuLightBg
+    return 'transparent'
   }
-  return sideTheme.value === 'theme-dark' ? variables.menuBg : variables.menuLightBg
+  return sideTheme.value === 'theme-dark' ? variables.menuBg : 'transparent'
 })
 
 </script>
 
 <style lang="scss" scoped>
-.sidebar-logo-container { position:relative;height:50px;background:v-bind(getLogoBackground);overflow:hidden; }
-.sidebar-logo-link { display:flex !important;align-items:center;justify-content:center;width:100%;height:100%; }
-.sidebar-logo { display:block;width:34px;height:34px;object-fit:contain; }
-.collapse .sidebar-logo { width:36px;height:36px; }
-.sidebar-logo-link strong { margin-left:9px;font-size:21px;color:var(--sidebar-logo-text, var(--wy-text, #17335d));letter-spacing:-.02em; }
+.sidebar-logo-container { position:relative;flex:none;height:var(--wy-header);background:v-bind(getLogoBackground);overflow:hidden; }
+.sidebar-logo-link { display:flex;align-items:center;justify-content:flex-start;width:100%;height:100%;padding:0 18px;box-sizing:border-box; }
+.sidebar-logo { display:block;flex:none;width:36px;height:36px;object-fit:contain; }
+.sidebar-logo-link strong { margin-left:10px;font-size:18px;font-weight:650;color:var(--sidebar-logo-text, var(--wy-text)); }
+.collapse .sidebar-logo-link { justify-content:center;padding:0; }
+.nav3 .sidebar-logo-container { height:var(--wy-header);flex-shrink:0;background:transparent !important; }
+.nav3 .sidebar-logo-link { width:200px; }
 </style>

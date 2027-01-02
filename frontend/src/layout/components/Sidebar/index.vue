@@ -27,12 +27,14 @@
         </template>
       </el-menu>
     </el-scrollbar>
+    <space-meter v-if="!isCollapse || appStore.device === 'mobile'" />
   </div>
 </template>
 
 <script setup lang="ts">
 import Logo from './Logo.vue'
 import SidebarItem from './SidebarItem.vue'
+import SpaceMeter from './SpaceMeter.vue'
 import variables from '@/assets/styles/variables.module.scss'
 import useAppStore from '@/store/modules/app'
 import useSettingsStore from '@/store/modules/settings'
@@ -54,7 +56,7 @@ const getMenuBackground = computed(() => {
   if (settingsStore.isDark) {
     return 'var(--sidebar-bg)'
   }
-  return sideTheme.value === 'theme-dark' ? variables.menuBg : variables.menuLightBg
+  return sideTheme.value === 'theme-dark' ? variables.menuBg : 'var(--wy-surface)'
 })
 
 // 获取菜单文字颜色
@@ -76,6 +78,8 @@ const activeMenu = computed(() => {
 
 <style lang="scss" scoped>
 .sidebar-container {
+  display: flex;
+  flex-direction: column;
   background-color: v-bind(getMenuBackground);
   
   .scrollbar-wrapper {
@@ -97,7 +101,7 @@ const activeMenu = computed(() => {
       color: v-bind(getMenuTextColor);
       
       &.is-active {
-        color: var(--menu-active-text, #409eff);
+        color: var(--menu-active-text, #1769e0);
         background-color: var(--menu-hover, rgba(0, 0, 0, 0.06)) !important;
       }
     }
@@ -108,20 +112,19 @@ const activeMenu = computed(() => {
   }
 
   .account-divider {
-    display: flex;
-    align-items: center;
-    min-height: 45px;
-    padding: 16px 16px 6px;
-    color: v-bind(getMenuTextColor);
-    opacity: 0.72;
+    margin: 12px 20px 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--wy-line);
+    color: var(--wy-muted);
     font-size: 12px;
-    line-height: 1;
+    line-height: 18px;
     user-select: none;
   }
 
-  .account-divider__label { white-space: nowrap; font-weight: 600; }
+  &.theme-dark .account-divider { border-color: rgba(255, 255, 255, .1); color: v-bind(getMenuTextColor); }
+  .account-divider__label { white-space: nowrap; }
 
-  &.is-collapsed .account-divider { padding-inline: 12px; }
+  &.is-collapsed .account-divider { margin: 10px 16px; padding: 0; }
   &.is-collapsed .account-divider__label { display: none; }
 }
 </style>

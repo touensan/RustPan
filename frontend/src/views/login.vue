@@ -1,8 +1,7 @@
 <template>
-  <div class="pan-auth">
-    <section class="auth-card" v-loading="exchanging">
-      <a href="/" class="auth-brand"><img :src="'/admin/whiteyun.svg'" width="56" height="56" alt="Whiteyun" /></a>
-      <h1 class="auth-title">{{ title }}</h1><p class="auth-subtitle">登录你的网盘</p>
+  <AuthShell split :title="title" :loading="exchanging">
+      <nav v-if="config?.auth.enabled && config.auth.allowRegister && config.auth.mode !== 'oauth_only'" class="wy-seg auth-switch" aria-label="登录或注册"><router-link class="is-active" to="/login" aria-current="page">登录</router-link><router-link to="/register">注册</router-link></nav>
+      <h1 class="auth-title">登录你的网盘</h1><p class="auth-subtitle">使用账号或已验证邮箱登录</p>
       <el-alert v-if="error" class="auth-notice" :title="error" type="error" :closable="false" show-icon />
       <el-alert v-if="config && !config.auth.enabled && !operatorMode" class="auth-notice" title="当前暂未开放用户登录" type="info" :closable="false" />
       <el-form v-if="passwordVisible" ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
@@ -16,13 +15,12 @@
         <el-divider>快捷登录</el-divider>
         <div class="oauth-buttons"><el-button v-if="config.auth.qqEnabled" :loading="oauthBusy === 'qq'" :disabled="!!oauthBusy && oauthBusy !== 'qq'" @click="oauth('qq')">QQ 登录</el-button><el-button v-if="config.auth.wxEnabled" :loading="oauthBusy === 'wx'" :disabled="!!oauthBusy && oauthBusy !== 'wx'" @click="oauth('wx')">微信登录</el-button></div>
       </template>
-      <div class="auth-links"><router-link v-if="config?.auth.enabled && config.auth.allowRegister && config.auth.mode !== 'oauth_only'" to="/register">创建新账号</router-link><el-button v-if="config?.auth.mode === 'oauth_only' || !config?.auth.enabled" link @click="operatorMode = !operatorMode">{{ operatorMode ? '返回用户登录' : '管理员登录' }}</el-button></div>
-    </section>
-    <footer class="auth-footer">白云Rust外链网盘 · 你的文件，随时可用</footer>
-  </div>
+      <div class="auth-links"><el-button v-if="config?.auth.mode === 'oauth_only' || !config?.auth.enabled" link @click="operatorMode = !operatorMode">{{ operatorMode ? '返回用户登录' : '管理员登录' }}</el-button></div>
+  </AuthShell>
 </template>
 
 <script setup lang="ts">
+import AuthShell from '@/components/AuthShell.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { type FormInstance, type FormRules } from 'element-plus'
@@ -36,7 +34,7 @@ const formRef = ref<FormInstance>()
 const form = reactive({ username: Cookies.get('username') || '', password: '', code: '', uuid: '', rememberMe: Cookies.get('rememberMe') === 'true' })
 const config = ref<PublicPanConfig | null>(null)
 const captcha = ref(''), captchaEnabled = ref(true), loading = ref(false), exchanging = ref(false), error = ref(''), operatorMode = ref(false), oauthBusy = ref('')
-const title = computed(() => config.value?.site.title || '白云Rust外链网盘')
+const title = computed(() => (config.value?.site.title || '白云Rust外链网盘').split(/\s+[-–—|]\s+/)[0])
 const passwordVisible = computed(() => operatorMode.value || !config.value || (config.value.auth.enabled && config.value.auth.mode !== 'oauth_only'))
 const rules: FormRules = { username: [{ required: true, message: '请输入账号或邮箱', trigger: 'blur' }], password: [{ required: true, message: '请输入密码', trigger: 'blur' }], code: [{ validator: (_rule, value, done) => done(captchaEnabled.value && !value ? new Error('请输入图形验证码') : undefined), trigger: 'blur' }] }
 Cookies.remove('password')

@@ -1,5 +1,6 @@
 <template>
   <section class="app-main">
+    <header v-if="autoTitle" class="auto-heading page-heading"><h1>{{ autoTitle }}</h1></header>
     <router-view v-slot="{ Component, route }">
       <transition name="fade-transform" mode="out-in">
         <keep-alive :include="tagsViewStore.cachedViews">
@@ -20,6 +21,13 @@ import useTagsViewStore from '@/store/modules/tagsView'
 const route = useRoute()
 const tagsViewStore = useTagsViewStore()
 
+// 系统、监控和工具类页面本身没有标题，这里统一补上；已有标题的页面不重复。
+const ownHeading = ['/monitor/server']
+const autoTitle = computed(() => {
+  if (!/^\/(system|monitor|tool)\//.test(route.path) || route.meta.link || ownHeading.includes(route.path)) return ''
+  return String(route.meta.title || '')
+})
+
 onMounted(() => {
   addIframe()
 })
@@ -37,52 +45,49 @@ function addIframe(): void {
 
 <style lang="scss" scoped>
 .app-main {
-  /* 50= navbar  50  */
-  min-height: calc(100vh - 50px);
-  width: 100%;
+  --app-top: var(--wy-header);
   position: relative;
+  width: 100%;
+  min-height: calc(100vh - var(--app-top));
   overflow: hidden;
 }
 
+.hasTagsView .app-main {
+  --app-top: calc(var(--wy-header) + 46px);
+}
+
 .fixed-header + .app-main {
+  height: calc(100vh - var(--app-top));
+  min-height: 0;
+  margin-top: var(--app-top);
   overflow-y: auto;
   scrollbar-gutter: auto;
-  height: calc(100vh - 50px);
-  min-height: 0px;
 }
 
 .app-main:has(.copyright) {
   padding-bottom: 36px;
 }
 
-.fixed-header + .app-main {
-  margin-top: 50px;
+.auto-heading {
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 20px 24px 0;
 }
 
-.hasTagsView {
-  .app-main {
-    /* 84 = navbar + tags-view = 50 + 34 */
-    min-height: calc(100vh - 84px);
-  }
-
-  .fixed-header + .app-main {
-    margin-top: 84px;
-    height: calc(100vh - 84px);
-    min-height: 0px;
-  }
+.auto-heading + :deep(.app-container) {
+  padding-top: 14px;
 }
 
 /* 移动端fixed-header优化 */
 @media screen and (max-width: 991px) {
-  .fixed-header + .app-main {
-    padding-bottom: max(60px, calc(constant(safe-area-inset-bottom) + 40px));
-    padding-bottom: max(60px, calc(env(safe-area-inset-bottom) + 40px));
-    overscroll-behavior-y: none;
+  .auto-heading {
+    padding: 16px 16px 0;
   }
 
-  .hasTagsView .fixed-header + .app-main {
-    padding-bottom: max(60px, calc(constant(safe-area-inset-bottom) + 40px));
-    padding-bottom: max(60px, calc(env(safe-area-inset-bottom) + 40px));
+  .fixed-header + .app-main {
+    padding-bottom: 60px;
+    padding-bottom: max(60px, calc(env(safe-area-inset-bottom) + 40px + var(--wy-tabbar, 0px)));
     overscroll-behavior-y: none;
   }
 }
@@ -90,34 +95,11 @@ function addIframe(): void {
 @supports (-webkit-touch-callout: none) {
   @media screen and (max-width: 991px) {
     .fixed-header + .app-main {
-      padding-bottom: max(17px, calc(constant(safe-area-inset-bottom) + 10px));
-      padding-bottom: max(17px, calc(env(safe-area-inset-bottom) + 10px));
-      height: calc(100svh - 50px);
-      height: calc(100dvh - 50px);
-    }
-
-    .hasTagsView .fixed-header + .app-main {
-      padding-bottom: max(17px, calc(constant(safe-area-inset-bottom) + 10px));
-      padding-bottom: max(17px, calc(env(safe-area-inset-bottom) + 10px));
-      height: calc(100svh - 84px);
-      height: calc(100dvh - 84px);
+      height: calc(100svh - var(--app-top));
+      height: calc(100dvh - var(--app-top));
+      padding-bottom: 17px;
+      padding-bottom: max(17px, calc(env(safe-area-inset-bottom) + 10px + var(--wy-tabbar, 0px)));
     }
   }
-}
-</style>
-
-<style lang="scss">
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background-color: #f1f1f1;
-}
-
-::-webkit-scrollbar-thumb {
-  background-color: #c0c0c0;
-  border-radius: 3px;
 }
 </style>

@@ -1,18 +1,20 @@
 <template>
-  <section class="public-share-page" v-loading="loading"><router-link class="back-link" to="/"><el-icon><ArrowLeft /></el-icon>返回首页</router-link>
+  <section class="public-share-page" v-loading="loading"><router-link class="back-link" to="/"><WyIcon :d="iLeft" />返回首页</router-link>
     <el-card v-if="!data && error" shadow="never" class="unavailable-card"><el-result icon="info" title="分享暂不可用" :sub-title="error"><template #extra><el-button @click="load">重新加载</el-button><router-link class="primary-link" to="/">返回首页</router-link></template></el-result></el-card>
-    <template v-else-if="data"><el-card shadow="never" class="share-summary"><div class="file-detail-heading"><el-icon class="detail-icon"><FolderOpened /></el-icon><div><h1>{{ data.share.title }}</h1><p>{{ data.share.fileCount }} 个文件<span>{{ sizeText(data.share.totalBytes) }}</span><span>{{ data.share.expiresAt ? `有效期至 ${expiryText(data.share.expiresAt)}` : '长期有效' }}</span></p></div></div><p v-if="data.share.description" class="share-description">{{ data.share.description }}</p><el-alert v-if="error" :title="error" type="warning" :closable="false" show-icon class="portal-notice" />
+    <template v-else-if="data"><el-card shadow="never" class="share-summary"><div class="share-heading"><span class="kind-tile"><WyIcon :d="iFolderOpen" /></span><div><h1>{{ data.share.title }}</h1><p>{{ data.share.fileCount }} 个文件<span>{{ sizeText(data.share.totalBytes) }}</span><span>{{ data.share.expiresAt ? `有效期至 ${expiryText(data.share.expiresAt)}` : '长期有效' }}</span></p></div></div><p v-if="data.share.description" class="share-description">{{ data.share.description }}</p><el-alert v-if="error" :title="error" type="warning" :closable="false" show-icon class="portal-notice" />
       <PanPurchase v-if="Number(data.share.priceCents) > 0" kind="share" :ref-id="code" @access="value => paidAllowed = value" />
-      <el-form v-if="!data.unlocked" class="unlock-form" label-position="top" @submit.prevent="unlock"><el-form-item label="分享提取码"><div class="unlock-row"><el-input ref="codeInput" v-model="password" type="password" show-password maxlength="64" placeholder="请输入分享提取码" autocomplete="off" /><el-button type="primary" native-type="submit" :loading="unlocking">查看分享文件</el-button></div></el-form-item><p class="secondary">提取码授权仅适用于当前分享，有效期结束或分享设置改变后需重新验证。</p></el-form><div v-else class="share-controls"><el-checkbox :model-value="allSelected" :indeterminate="selected.length > 0 && !allSelected" @change="value => selectAll(!!value)">全选</el-checkbox><el-button type="primary" :icon="Download" :disabled="!selected.length || selected.length > 50 || selectedBytes > 1024 ** 3 || (Number(data.share.priceCents) > 0 && !paidAllowed)" @click="openZip">打包下载{{ selected.length ? `（${selected.length}）` : '' }}</el-button><el-button :icon="Refresh" @click="load">刷新状态</el-button><span class="secondary">已选 {{ sizeText(selectedBytes) }}</span></div><p v-if="data.unlocked" class="secondary">打包最多 50 个文件、原始总量 1 GiB；文件自己的提取码仍需满足；免费分享不免除单文件购买要求。已购分享授权用于本页下载与打包，打开单文件或 Office 预览仍按该文件独立授权。任何文件失效时，打包会明确停止。</p><el-alert v-if="selected.length > 50 || selectedBytes > 1024 ** 3" title="所选文件超过单次打包限制，请减少选择。" type="warning" :closable="false" show-icon /></el-card>
-      <el-card v-if="data.unlocked" shadow="never" class="share-files"><template #header><div class="section-heading"><h2>分享文件</h2><span>{{ data.files.length }} 项</span></div></template><el-empty v-if="!data.files.length" description="此分享没有可访问的文件" /><article v-for="file in data.files" :key="file.fileId" class="shared-file"><el-checkbox :model-value="selected.includes(file.fileId)" :aria-label="`选择 ${file.name}`" @change="value => select(file.fileId, !!value)" /><el-icon class="public-file-icon"><Document /></el-icon><div class="public-file-copy"><router-link :to="`/f/${file.fileId}`" class="public-file-title">{{ file.name }}</router-link><p><span>{{ sizeText(file.size) }}</span><span>{{ file.extension.toUpperCase() || '文件' }}</span><el-tag v-if="file.passwordRequired" size="small" type="info">另有文件提取码</el-tag><el-tag v-if="file.priceCents > 0 && !(paidAllowed && Number(data.share.priceCents) > 0)" size="small" type="warning">需购买</el-tag></p></div><div class="file-actions"><router-link v-if="file.passwordRequired || (file.priceCents > 0 && !(paidAllowed && Number(data.share.priceCents) > 0))" :to="`/f/${file.fileId}`">{{ file.priceCents > 0 ? '查看购买要求' : '验证文件提取码' }}</router-link><el-button link type="primary" :loading="downloading === file.fileId" :disabled="!!downloading && downloading !== file.fileId" @click="download(file)">下载</el-button></div></article></el-card>
+      <el-form v-if="!data.unlocked" class="unlock-form" label-position="top" @submit.prevent="unlock"><el-form-item label="分享提取码"><div class="unlock-row"><el-input ref="codeInput" v-model="password" type="password" show-password maxlength="64" placeholder="请输入分享提取码" autocomplete="off" /><el-button type="primary" native-type="submit" :loading="unlocking">查看分享文件</el-button></div></el-form-item><p class="secondary">提取码授权仅适用于当前分享，有效期结束或分享设置改变后需重新验证。</p></el-form><div v-else class="share-controls"><el-checkbox :model-value="allSelected" :indeterminate="selected.length > 0 && !allSelected" @change="value => selectAll(!!value)">全选</el-checkbox><el-button type="primary" :disabled="!selected.length || selected.length > 50 || selectedBytes > 1024 ** 3 || (Number(data.share.priceCents) > 0 && !paidAllowed)" @click="openZip"><WyIcon :d="iDownload" /><span>打包下载{{ selected.length ? `（${selected.length}）` : '' }}</span></el-button><el-button @click="load"><WyIcon :d="iRefresh" /><span>刷新状态</span></el-button><span class="secondary">已选 {{ sizeText(selectedBytes) }}</span></div><p v-if="data.unlocked" class="secondary">打包最多 50 个文件、原始总量 1 GiB；文件自己的提取码仍需满足；免费分享不免除单文件购买要求。已购分享授权用于本页下载与打包，打开单文件或 Office 预览仍按该文件独立授权。任何文件失效时，打包会明确停止。</p><el-alert v-if="selected.length > 50 || selectedBytes > 1024 ** 3" title="所选文件超过单次打包限制，请减少选择。" type="warning" :closable="false" show-icon /></el-card>
+      <el-card v-if="data.unlocked" shadow="never" class="share-files"><template #header><div class="section-heading"><h2>分享文件</h2><span>{{ data.files.length }} 项</span></div></template><el-empty v-if="!data.files.length" description="此分享没有可访问的文件" /><article v-for="file in data.files" :key="file.fileId" class="shared-file"><el-checkbox :model-value="selected.includes(file.fileId)" :aria-label="`选择 ${file.name}`" @change="value => select(file.fileId, !!value)" /><FileTile :name="file.name" :size="44" /><div class="public-file-copy"><router-link :to="`/f/${file.fileId}`" class="public-file-title">{{ file.name }}</router-link><p><span>{{ sizeText(file.size) }}</span><span>{{ file.extension.toUpperCase() || '文件' }}</span><el-tag v-if="file.passwordRequired" size="small" type="info">另有文件提取码</el-tag><el-tag v-if="file.priceCents > 0 && !(paidAllowed && Number(data.share.priceCents) > 0)" size="small" type="warning">需购买</el-tag></p></div><div class="file-actions"><router-link v-if="file.passwordRequired || (file.priceCents > 0 && !(paidAllowed && Number(data.share.priceCents) > 0))" :to="`/f/${file.fileId}`">{{ file.priceCents > 0 ? '查看购买要求' : '验证文件提取码' }}</router-link><button class="icon-btn" type="button" aria-label="下载" title="下载" :disabled="!!downloading" @click="download(file)"><WyIcon :d="iDownload" /></button></div></article></el-card>
     </template><PanZipDialog v-model="zipVisible" :file-ids="zipIds" :share-code="code" />
   </section>
 </template>
 <script setup lang="ts">
+import FileTile from '@/components/FileTile.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, type InputInstance } from 'element-plus'
-import { ArrowLeft, Document, Download, FolderOpened, Refresh } from '@element-plus/icons-vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iDownload, iFolderOpen, iLeft, iRefresh } from '@/icons/line'
 import PanZipDialog from '@/components/PanZipDialog/index.vue'
 import PanPurchase from '@/components/PanPurchase/index.vue'
 import { getPublicShare, ShareError, streamDownload, unlockShare, type PublicShareData, type PublicShareFile } from '@/api/pan-shares'
@@ -43,4 +45,34 @@ function openZip() { if (!selected.value.length || selected.value.length > 50 ||
 async function download(file: PublicShareFile) { if (downloading.value) return; downloading.value = file.fileId; error.value = ''; try { await streamDownload(`/api/pan/public/shares/${encodeURIComponent(code.value)}/files/${file.fileId}/download`, file.name); ElMessage.success('下载已开始') } catch (cause) { error.value = cause instanceof ShareError && cause.status === 401 ? '分享或文件提取码尚未验证或已过期。请刷新分享；如文件另有提取码，请进入该文件完成验证后重试。' : message(cause) } finally { downloading.value = '' } }
 watch(() => [route.params.code, route.hash], () => { zipVisible.value = false; void load() }, { immediate: true }); onBeforeUnmount(() => { ++revision; password.value = '' })
 </script>
-<style scoped>.share-summary,.share-files{margin-bottom:24px}.share-description{white-space:pre-wrap;font-size:14px}.share-controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.share-controls .el-button+.el-button{margin-left:0}.shared-file{display:flex;align-items:center;gap:14px;padding:20px 0;border-bottom:1px solid var(--el-border-color-lighter)}.shared-file:last-child{border-bottom:0}.file-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}.shared-file>.el-checkbox{flex-shrink:0}@media(max-width:680px){.shared-file{flex-wrap:wrap;gap:10px}.shared-file>.public-file-copy{flex-basis:calc(100% - 90px)}.file-actions{width:100%;padding-left:60px}.share-summary :deep(.el-card__body),.share-files :deep(.el-card__body){padding:16px}.share-controls{gap:10px}}</style>
+<style scoped>
+.public-share-page { display: grid; gap: 14px; justify-items: stretch; }
+.public-share-page > .back-link { justify-self: start; margin: 0; }
+.share-heading { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.share-heading .kind-tile { --tile: 52px; }
+.share-heading h1 { font-size: 20px; }
+.share-heading > div { min-width: 0; }
+.share-heading p { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; color: var(--wy-muted); font-size: 13.5px; }
+.share-description { margin: 14px 0 0; white-space: pre-wrap; font-size: 14px; }
+.portal-notice { margin: 16px 0 0; }
+.unlock-form { margin-top: 20px; }
+.share-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 16px 0 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--wy-soft); }
+.share-controls .el-button + .el-button { margin-left: 0; }
+.share-summary .secondary { margin: 0; }
+.shared-file { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--wy-line); }
+.shared-file:first-of-type { padding-top: 0; }
+.shared-file:last-child { padding-bottom: 0; border-bottom: 0; }
+.shared-file > .el-checkbox { flex-shrink: 0; }
+.public-file-copy { flex: 1; min-width: 0; }
+.public-file-title { display: block; color: var(--wy-text); font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.public-file-copy p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0; color: var(--wy-muted); font-size: 12.5px; }
+.file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; }
+@media (max-width: 680px) {
+  .public-share-page { gap: 12px; }
+  .share-heading .kind-tile { --tile: 48px; }
+  .share-controls { padding: 12px; }
+  .shared-file { flex-wrap: wrap; gap: 10px; }
+  .public-file-copy { flex: 1 1 136px; }
+  .file-actions { margin-left: auto; }
+}
+</style>

@@ -1,22 +1,13 @@
 <template>
-  <div>
-    <svg-icon :icon-class="isFullscreen ? 'exit-fullscreen' : 'fullscreen'" @click="toggle" />
-  </div>
+  <button class="nav-tool" type="button" :aria-label="isFullscreen ? '退出全屏' : '全屏'" @click="toggle">
+    <WyIcon :d="isFullscreen ? iShrink : iExpand" />
+  </button>
 </template>
 
 <script setup lang="ts">
 import { useFullscreen } from '@vueuse/core'
+import WyIcon from '@/components/WyIcon.vue'
+import { iExpand, iShrink } from '@/icons/line'
 
 const { isFullscreen, toggle } = useFullscreen()
 </script>
-
-<style lang='scss' scoped>
-.screenfull-svg {
-  display: inline-block;
-  cursor: pointer;
-  fill: #5a5e66;
-  width: 20px;
-  height: 20px;
-  vertical-align: 10px;
-}
-</style>

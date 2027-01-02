@@ -6,9 +6,15 @@
           ><img :src="'/admin/whiteyun.svg'" alt="Whiteyun" /><span>{{ site?.site.title || '白云Rust外链网盘' }}</span><small class="fast-brand-label">高速上传</small></a
         ><router-link v-else class="brand rustpan-brand" to="/"><img :src="'/admin/whiteyun.svg'" alt="Whiteyun" /><span>{{ site?.site.title || '白云Rust外链网盘' }}</span></router-link>
         <nav :aria-label="fastHost ? '高速上传工具栏' : '主要导航'">
-          <template v-if="!fastHost"
-            ><router-link class="home-nav" :class="{ 'is-active': route.path === '/' }" to="/">首页</router-link><router-link class="home-nav" to="/#public-files">公开文件</router-link><router-link class="home-nav" :class="{ 'is-active': route.path === '/upload' }" to="/upload">上传文件</router-link><router-link class="home-nav" :class="{ 'is-active': route.path === '/api-docs' }" to="/api-docs">API 文档</router-link><router-link class="home-nav" :class="{ 'is-active': route.path === '/about' }" to="/about">关于本站</router-link><el-select v-model="selectedLocale" class="language-select" aria-label="语言" :teleported="true" popper-class="portal-language-menu" @change="switchLanguage"><el-option v-for="language in portalLanguages" :key="language[0]" :label="language[1]" :value="language[0]" /></el-select></template
-          ><el-button :icon="dark ? Sunny : Moon" circle :aria-label="dark ? '切换浅色主题' : '切换深色主题'" @click="toggleTheme" /><span class="account-actions"
+          <div v-if="!fastHost" id="portal-links" class="home-links" :class="{ 'is-open': menuOpen }" @click="closeMenu">
+            <router-link class="home-nav" :class="{ 'is-active': route.path === '/' }" to="/">首页</router-link>
+            <router-link class="home-nav" :class="{ 'is-active': route.path === '/upload' }" to="/upload">上传文件</router-link>
+            <router-link class="home-nav" :class="{ 'is-active': route.path === '/api-docs' }" to="/api-docs">API 文档</router-link>
+            <router-link class="home-nav" :class="{ 'is-active': route.path === '/about' }" to="/about">关于本站</router-link>
+            <el-select v-model="selectedLocale" class="language-select" @click.stop aria-label="语言" :teleported="true" popper-class="portal-language-menu" @change="switchLanguage"><el-option v-for="language in portalLanguages" :key="language[0]" :label="language[1]" :value="language[0]" /></el-select>
+          </div>
+          <button class="icon-button" type="button" :aria-label="dark ? '切换浅色主题' : '切换深色主题'" @click="toggleTheme"><WyIcon :d="dark ? iSun : iMoon" /></button>
+          <span class="account-actions"
             ><template v-if="fastHost"
               ><span class="fast-account"
                 ><span><small>当前身份</small><strong>{{ uploadIdentity }}</strong></span
@@ -16,6 +22,7 @@
               ><a class="login-link" :href="`${accountBase}/upload`">返回主站</a></template
             ><a v-else-if="loggedIn" class="admin-link" href="/admin/index">控制台</a><template v-else><a class="login-link" :href="`${accountBase}/admin/login`">登录</a><a v-if="site?.auth.enabled && site.auth.allowRegister && site.auth.mode !== 'oauth_only'" class="admin-link" :href="`${accountBase}/admin/register`">注册</a></template></span
           >
+          <button v-if="!fastHost" class="icon-button menu-button" type="button" aria-label="主要导航" aria-controls="portal-links" :aria-expanded="menuOpen" @click.stop="menuOpen = !menuOpen"><WyIcon :d="menuOpen ? iClose : iMenu" /></button>
         </nav>
       </div>
     </header>
@@ -50,9 +57,10 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Moon, Sunny } from '@element-plus/icons-vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iClose, iMenu, iMoon, iSun } from '@/icons/line'
 import { getToken } from '@/utils/auth'
 import { getPortalSite, safeUrl, type PortalSite } from './api'
 import { transferConfig } from '@/utils/pan-transfer'
@@ -68,6 +76,15 @@ const accountBase = ref('')
 const route = useRoute()
 const router = useRouter()
 const dark = ref(false)
+const menuOpen = ref(false)
+function closeMenu(event: MouseEvent) {
+  if ((event.target as Element).closest('a')) menuOpen.value = false
+}
+const closeMenuOutside = () => { menuOpen.value = false }
+watch(menuOpen, open => {
+  document.removeEventListener('click', closeMenuOutside)
+  if (open) document.addEventListener('click', closeMenuOutside)
+})
 const selectedLocale = ref<PortalLocale>(portalLocale)
 function switchLanguage(locale: PortalLocale) {
   if (locale !== portalLocale) location.assign(localizedPath(`${location.pathname}${location.search}${location.hash}`, locale))
@@ -109,6 +126,7 @@ async function checkSession() {
   }
 }
 function escapeBack(event: KeyboardEvent) {
+  if (event.key === 'Escape' && menuOpen.value) { menuOpen.value = false; return }
   if (event.key !== 'Escape' || route.path === '/') return
   // Element Plus can unmount the viewer before this document listener runs.
   if (event.composedPath().some(node => node instanceof Element && node.matches('.el-image-viewer__wrapper'))) return
@@ -139,22 +157,27 @@ onMounted(() => {
     })
     .catch(() => {})
 })
-onBeforeUnmount(() => document.removeEventListener('keydown', escapeBack))
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', escapeBack)
+  document.removeEventListener('click', closeMenuOutside)
+})
 </script>
 <style scoped>
 .language-select {
-  width: 122px;
+  width: 124px;
+  margin-left: 6px;
 }
 .language-select :deep(.el-select__wrapper) {
-  min-height: 34px;
-  border-radius: 8px;
+  min-height: 36px;
+  box-shadow: none;
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .language-select {
-    width: 104px;
+    width: 100%;
+    margin: 6px 0 0;
   }
-  .language-select :deep(.el-select__selected-item) {
-    font-size: 12px;
+  .language-select :deep(.el-select__wrapper) {
+    background: var(--wy-soft);
   }
 }
 </style>

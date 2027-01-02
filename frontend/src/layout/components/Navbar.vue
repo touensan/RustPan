@@ -1,7 +1,8 @@
 <template>
   <div class="navbar" :class="'nav' + settingsStore.navType">
     <hamburger id="hamburger-container" :is-active="appStore.sidebar.opened" class="hamburger-container" @toggleClick="toggleSideBar" />
-    <breadcrumb v-if="settingsStore.navType == 1" id="breadcrumb-container" class="breadcrumb-container" />
+    <router-link v-if="appStore.device === 'mobile' && settingsStore.navType == 1" to="/" class="navbar-brand" aria-label="白云Rust外链网盘首页"><img class="navbar-logo" :src="'/admin/whiteyun.svg'" alt="Whiteyun" /><strong>RustPan</strong></router-link>
+    <breadcrumb v-else-if="settingsStore.navType == 1" id="breadcrumb-container" class="breadcrumb-container" />
     <top-nav v-if="settingsStore.navType == 2" id="topmenu-container" class="topmenu-container" />
     <template v-if="settingsStore.navType == 3">
       <logo v-show="settingsStore.sidebarLogo" :collapse="false"></logo>
@@ -9,30 +10,26 @@
     </template>
 
     <div class="right-menu">
+      <header-search v-if="appStore.device !== 'mobile'" id="header-search" :compact="settingsStore.navType != 1" />
       <el-tooltip content="主题模式" effect="dark" placement="bottom">
-        <button class="right-menu-item hover-effect theme-switch-wrapper" type="button" aria-label="切换白天和夜间模式" @click="toggleTheme">
-          <svg-icon v-if="settingsStore.isDark" icon-class="sunny" />
-          <svg-icon v-else icon-class="moon" />
+        <button class="nav-tool theme-switch-wrapper" type="button" aria-label="切换白天和夜间模式" @click="toggleTheme">
+          <WyIcon :d="settingsStore.isDark ? iSun : iMoon" />
         </button>
       </el-tooltip>
       <template v-if="appStore.device !== 'mobile'">
-        <header-search id="header-search" class="right-menu-item" />
-
-        <screenfull id="screenfull" class="right-menu-item hover-effect" />
+        <screenfull id="screenfull" />
 
         <el-tooltip content="布局大小" effect="dark" placement="bottom">
-          <size-select id="size-select" class="right-menu-item hover-effect" />
+          <size-select id="size-select" />
         </el-tooltip>
 
-        <el-tooltip content="消息通知" effect="dark" placement="bottom">
-          <header-notice id="header-notice" class="right-menu-item hover-effect" />
-        </el-tooltip>
+        <header-notice id="header-notice" />
       </template>
 
-      <el-dropdown @command="handleCommand" class="avatar-container right-menu-item hover-effect" trigger="hover">
+      <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
         <div class="avatar-wrapper">
-          <img :src="userStore.avatar" class="user-avatar" />
-          <span class="user-nickname"> {{ userStore.nickName }} </span>
+          <img :src="userStore.avatar" class="user-avatar" alt="" />
+          <span class="user-nickname">{{ userStore.nickName }}</span>
         </div>
         <template #dropdown>
           <el-dropdown-menu>
@@ -70,6 +67,8 @@ import useUserStore from '@/store/modules/user'
 import useLockStore from '@/store/modules/lock'
 import useSettingsStore from '@/store/modules/settings'
 import HeaderNotice from './HeaderNotice'
+import WyIcon from '@/components/WyIcon.vue'
+import { iMoon, iSun } from '@/icons/line'
 
 const route = useRoute()
 const router = useRouter()
@@ -170,39 +169,43 @@ async function toggleTheme(event?: MouseEvent): Promise<void> {
 }
 
 .navbar {
-  height: 50px;
-  overflow: hidden;
   position: relative;
-  background: var(--navbar-bg);
-  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
   display: flex;
   align-items: center;
-  // padding: 0 8px;
   box-sizing: border-box;
+  height: var(--wy-header);
+  padding: 0 20px 0 14px;
+  border-bottom: 1px solid var(--wy-line);
+  background: var(--navbar-bg);
+  overflow: hidden;
 
   .hamburger-container {
-    line-height: 46px;
-    height: 100%;
-    cursor: pointer;
-    transition: background 0.3s;
-    -webkit-tap-highlight-color: transparent;
-    display: flex;
-    align-items: center;
     flex-shrink: 0;
-    margin-right: 8px;
-
-    &:hover {
-      background: rgba(0, 0, 0, 0.025);
-    }
+    margin-right: 6px;
   }
 
   .breadcrumb-container {
     flex-shrink: 0;
   }
 
+  .navbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--wy-text);
+    font-size: 17px;
+  }
+
+  .navbar-logo {
+    display: block;
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+  }
+
   .topmenu-container {
     position: absolute;
-    left: 50px;
+    left: 64px;
   }
 
   .topbar-container {
@@ -215,88 +218,90 @@ async function toggleTheme(event?: MouseEvent): Promise<void> {
   }
 
   .right-menu {
-    height: 100%;
-    line-height: 50px;
     display: flex;
     align-items: center;
+    gap: 4px;
+    height: 100%;
     margin-left: auto;
 
-    &:focus {
-      outline: none;
-    }
-
-    .right-menu-item {
-      display: inline-block;
-      padding: 0 8px;
-      height: 100%;
+    :deep(.nav-tool),
+    .nav-tool {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--wy-r-sm);
+      background: transparent;
+      color: var(--wy-regular);
       font-size: 18px;
-      color: #5a5e66;
-      vertical-align: text-bottom;
+      cursor: pointer;
+      transition: background .15s, color .15s;
 
-      &.hover-effect {
-        cursor: pointer;
-        transition: background 0.3s;
-
-        &:hover {
-          background: rgba(0, 0, 0, 0.025);
-        }
+      &:hover {
+        background: var(--wy-soft);
+        color: var(--wy-text);
       }
 
-      &.theme-switch-wrapper {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: 0;
-        background: transparent;
-        line-height: inherit;
-
-        svg {
-          transition: transform 0.3s;
-          
-          &:hover {
-            transform: scale(1.15);
-          }
-        }
-      }
-    }
-
-    .avatar-container {
-      margin-right: 0px;
-      padding-right: 0px;
-
-      .avatar-wrapper {
-        margin-top: 10px;
-        right: 8px;
-        position: relative;
-
-        .user-avatar {
-          cursor: pointer;
-          width: 30px;
-          height: 30px;
-          margin-right: 8px;
-          border-radius: 50%;
-        }
-
-        .user-nickname{
-          position: relative;
-          left: 0px;
-          bottom: 10px;
-          font-size: 14px;
-          font-weight: bold;
-        }
-
-        i {
-          cursor: pointer;
-          position: absolute;
-          right: -20px;
-          top: 25px;
-          font-size: 12px;
-        }
+      &:focus-visible {
+        outline: 2px solid var(--el-color-primary);
       }
     }
   }
+
+  .avatar-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    margin-left: 6px;
+    padding: 0 10px 0 4px;
+    border-radius: 11px;
+    color: var(--wy-text);
+    cursor: pointer;
+    outline: none;
+    transition: background .15s;
+
+    &:hover {
+      background: var(--wy-soft-strong);
+    }
+
+    .user-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      object-fit: cover;
+    }
+
+    .user-nickname {
+      max-width: 120px;
+      overflow: hidden;
+      font-size: 14px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 }
-@media (max-width: 767px) {
-  .user-nickname { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
+
+@media (max-width: 991px) {
+  .navbar {
+    padding: 0 12px;
+
+    .right-menu {
+      gap: 2px;
+    }
+
+    .avatar-wrapper {
+      margin-left: 0;
+      padding: 0 5px;
+
+      .user-nickname {
+        display: none;
+      }
+    }
+  }
 }
 </style>

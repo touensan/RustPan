@@ -26,6 +26,7 @@
       </el-form-item>
     </el-form>
 
+    <section class="list-card">
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
         <el-button
@@ -109,6 +110,7 @@
       v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
+    </section>
     <!-- 预览界面 -->
     <el-dialog :title="preview.title" v-model="preview.open" width="80%" top="5vh" append-to-body class="scrollbar">
       <el-tabs v-model="preview.activeName">

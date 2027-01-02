@@ -51,6 +51,7 @@
          </el-form-item>
       </el-form>
 
+      <section class="list-card">
       <el-row :gutter="10" class="mb8">
          <el-col :span="1.5">
             <el-button
@@ -121,6 +122,7 @@
          v-model:limit="queryParams.pageSize"
          @pagination="getList"
       />
+      </section>
    </div>
 </template>
 

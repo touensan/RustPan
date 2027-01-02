@@ -22,7 +22,7 @@
         </span>
       </el-form-item>
     </el-form>
-    <el-table v-loading="loading" :data="userList" size="small" stripe height="340px">
+    <el-table v-loading="loading" :data="userList" size="small" height="340px">
       <el-table-column type="index" label="序号" width="55" align="center" />
       <el-table-column label="登录名称" prop="userName" align="center" :show-overflow-tooltip="true" />
       <el-table-column label="用户名称" prop="nickName" align="center" :show-overflow-tooltip="true" />
@@ -108,11 +108,11 @@ defineExpose({
 <style scoped>
 .read-stat {
   font-size: 13px;
-  color: #606266;
+  color: var(--wy-regular);
   line-height: 28px;
 }
 .read-stat strong {
-  color: #409eff;
+  color: var(--el-color-primary);
   font-size: 15px;
   margin: 0 2px;
 }

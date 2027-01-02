@@ -10,6 +10,7 @@
       <app-main />
       <settings ref="settingRef" />
     </div>
+    <mobile-tabs />
   </div>
 </template>
 
@@ -17,8 +18,10 @@
 import { useWindowSize } from '@vueuse/core'
 import Sidebar from './components/Sidebar/index.vue'
 import { AppMain, Navbar, Settings, TagsView } from './components'
+import MobileTabs from './components/MobileTabs.vue'
 import useAppStore from '@/store/modules/app'
 import useSettingsStore from '@/store/modules/settings'
+import useTagsViewStore from '@/store/modules/tagsView'
 
 const settingsStore = useSettingsStore()
 const theme = computed(() => settingsStore.theme)
@@ -26,6 +29,12 @@ const sidebar = computed(() => useAppStore().sidebar)
 const device = computed(() => useAppStore().device)
 const needTagsView = computed(() => settingsStore.tagsView)
 const fixedHeader = computed(() => settingsStore.fixedHeader)
+const route = useRoute()
+
+// 页面缓存登记原本由标签栏负责。标签栏默认收起后仍要登记，否则切换菜单会卸载上传页，中断进行中的上传。
+watch(() => route.path, () => {
+  if (!needTagsView.value && route.name) useTagsViewStore().addView(route)
+}, { immediate: true })
 
 const classObj = computed(() => ({
   hideSidebar: !sidebar.value.opened,
@@ -84,8 +93,8 @@ function setLayout() {
 }
 
 .drawer-bg {
-  background: #000;
-  opacity: 0.3;
+  background: #0d1420;
+  opacity: 0.4;
   width: 100%;
   top: 0;
   height: 100%;
@@ -103,7 +112,7 @@ function setLayout() {
 }
 
 .hideSidebar .fixed-header {
-  width: calc(100% - 54px);
+  width: calc(100% - #{vars.$collapsed-sidebar-width});
 }
 
 .sidebarHide .fixed-header {

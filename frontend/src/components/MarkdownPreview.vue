@@ -20,11 +20,11 @@ const rendered = computed(() => renderMarkdown(props.text))
 .markdown-preview :deep(ul),.markdown-preview :deep(ol) { padding-left:1.8em;margin:.7em 0; }
 .markdown-preview :deep(ul) { list-style:disc; }
 .markdown-preview :deep(ol) { list-style:decimal; }
-.markdown-preview :deep(blockquote) { margin:1em 0;padding:.25em 1em;border-left:4px solid var(--el-color-primary-light-5);background:var(--el-fill-color-light);color:var(--el-text-color-regular); }
+.markdown-preview :deep(blockquote) { margin:1em 0;padding:.6em 1em;border-radius:12px;background:var(--el-fill-color-light);color:var(--el-text-color-regular); }
 .markdown-preview :deep(table) { display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;margin:1em 0; }
 .markdown-preview :deep(th),.markdown-preview :deep(td) { border:1px solid var(--el-border-color);padding:8px 12px;min-width:80px;text-align:left; }
 .markdown-preview :deep(th) { background:var(--el-fill-color-light);font-weight:600; }
-.markdown-preview :deep(pre) { overflow:auto;padding:14px;background:var(--el-fill-color-light);border-radius:6px;white-space:pre;line-height:1.5; }
+.markdown-preview :deep(pre) { overflow:auto;padding:14px;background:var(--el-fill-color-light);border-radius:12px;white-space:pre;line-height:1.5; }
 .markdown-preview :deep(code) { font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em;background:var(--el-fill-color-light);padding:.1em .3em;border-radius:3px; }
 .markdown-preview :deep(pre code) { padding:0; }
 .markdown-preview :deep(hr) { border:0;border-top:1px solid var(--el-border-color);margin:1.5em 0; }

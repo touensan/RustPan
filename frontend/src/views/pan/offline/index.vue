@@ -1,24 +1,29 @@
 <template>
   <div class="app-container offline-page">
-    <header><div><h1>离线下载</h1><p>添加公网文件地址，完成后自动保存到我的文件并进入安全审核。</p></div><div class="actions"><el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button><el-button v-hasPermi="['pan:offline:create']" type="primary" :icon="Plus" @click="dialog?.open()">添加任务</el-button></div></header>
+    <header class="page-heading"><div><h1>离线下载</h1><p>添加公网文件地址，完成后自动保存到我的文件并进入安全审核。</p></div><el-button v-hasPermi="['pan:offline:create']" type="primary" @click="dialog?.open()"><WyIcon :d="iPlus" /><span>添加任务</span></el-button></header>
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
-    <section v-loading="loading" class="offline-tasks">
-      <el-empty v-if="!rows.length" :description="error ? '加载失败，请重试' : '还没有离线任务'" />
-      <article v-for="task in rows" :key="task.taskId" class="task-card">
-        <div class="task-heading"><strong>{{ task.fileName }}</strong><el-tag :type="status(task.status).type">{{ status(task.status).label }}</el-tag></div>
-        <p class="secondary">{{ task.sourceHost }} · {{ task.createdAt }}</p>
-        <el-progress v-if="['queued', 'processing'].includes(task.status)" :percentage="percent(task)" :indeterminate="task.status === 'queued'" :duration="3" />
-        <p class="size">{{ bytes(task.receivedBytes) }}<span v-if="task.expectedBytes"> / {{ bytes(task.expectedBytes) }}</span><span class="secondary"> · 尝试 {{ task.attempts }} 次</span></p>
-        <el-alert v-if="task.lastError" :title="task.lastError" type="warning" :closable="false" />
-        <div class="actions task-actions">
-          <el-button v-if="task.status === 'completed'" type="primary" plain @click="router.push('/pan/files')">查看我的文件</el-button>
-          <el-button v-if="['queued', 'processing'].includes(task.status)" v-hasPermi="['pan:offline:edit']" :loading="busy === task.taskId" @click="act(task, 'cancel')">取消任务</el-button>
-          <el-button v-if="task.status === 'failed'" v-hasPermi="['pan:offline:edit']" :loading="busy === task.taskId" type="primary" @click="act(task, 'retry')">重新尝试</el-button>
-          <el-button v-if="['failed', 'canceled', 'completed'].includes(task.status)" v-hasPermi="['pan:offline:edit']" :loading="busy === task.taskId" @click="act(task, 'delete')">删除记录</el-button>
-        </div>
-      </article>
+    <section class="list-card">
+      <div class="list-tools"><h2>任务列表</h2><span class="tools-note">共 {{ total }} 个</span><div class="tools-end"><button class="icon-btn" type="button" aria-label="刷新" title="刷新" :disabled="loading" @click="load"><WyIcon :d="iRefresh" /></button></div></div>
+      <div v-loading="loading && !rows.length" class="row-list">
+        <el-empty v-if="!rows.length" :description="error ? '加载失败，请重试' : '还没有离线任务'" :image-size="72" />
+        <article v-for="task in rows" :key="task.taskId" class="row-item is-stack">
+          <FileTile :name="task.fileName" :size="42" />
+          <div class="row-main">
+            <div class="row-title"><strong :title="task.fileName">{{ task.fileName }}</strong><el-tag size="small" :type="status(task.status).type">{{ status(task.status).label }}</el-tag></div>
+            <p>{{ bytes(task.receivedBytes) }}<template v-if="task.expectedBytes && task.status !== 'completed'"> / {{ bytes(task.expectedBytes) }}</template><span class="wide-only"> · {{ task.sourceHost }}</span> · {{ String(task.createdAt).slice(0, 16) }}<template v-if="task.attempts > 1"> · 尝试 {{ task.attempts }} 次</template></p>
+            <el-progress v-if="['queued', 'processing'].includes(task.status)" :percentage="percent(task)" :indeterminate="task.status === 'queued'" :duration="3" :stroke-width="5" />
+            <p v-if="task.lastError" class="task-error">{{ task.lastError }}</p>
+          </div>
+          <div class="row-side">
+            <el-button v-if="task.status === 'completed'" link type="primary" @click="router.push('/pan/files')">查看我的文件</el-button>
+            <el-button v-if="['queued', 'processing'].includes(task.status)" v-hasPermi="['pan:offline:edit']" link type="primary" :loading="busy === task.taskId" @click="act(task, 'cancel')">取消任务</el-button>
+            <el-button v-if="task.status === 'failed'" v-hasPermi="['pan:offline:edit']" link type="primary" :loading="busy === task.taskId" @click="act(task, 'retry')">重新尝试</el-button>
+            <button v-if="['failed', 'canceled', 'completed'].includes(task.status)" v-hasPermi="['pan:offline:edit']" class="icon-btn" type="button" aria-label="删除记录" title="删除记录" :disabled="busy === task.taskId" @click="act(task, 'delete')"><WyIcon :d="iTrash" /></button>
+          </div>
+        </article>
+      </div>
+      <div v-if="total > 10" class="pagination"><el-pagination v-model:current-page="page" hide-on-single-page :page-size="10" :total="total" :pager-count="5" layout="prev, pager, next" @current-change="load" /></div>
     </section>
-    <el-pagination hide-on-single-page v-model:current-page="page" :page-size="10" :total="total" :pager-count="5" layout="prev, pager, next" @current-change="load" />
     <OfflineDialog ref="dialog" @created="refreshTasks" />
   </div>
 </template>
@@ -26,7 +31,9 @@
 import OfflineDialog from './OfflineDialog.vue'
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Refresh } from '@element-plus/icons-vue'
+import FileTile from '@/components/FileTile.vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iPlus, iRefresh, iTrash } from '@/icons/line'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { automationRequest, bytes, messageOf } from '@/api/pan-automation'
 const router = useRouter(), rows = ref<any[]>([]), total = ref(0), page = ref(1), loading = ref(false), error = ref(''), busy = ref('')
@@ -52,44 +59,9 @@ async function act(task: any, action: string) {
 onMounted(load); onBeforeUnmount(() => { disposed = true; revision++; if (timer) clearTimeout(timer) })
 </script>
 <style scoped lang="scss">
-.offline-page { min-width: 0; color: var(--el-text-color-primary); }
-header, .actions, .task-heading { display: flex; align-items: center; gap: 10px; }
-header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 20px; }
-h1 { font-size: 24px; margin: 0 0 8px; }
-p { margin: 0; }
-header p, .secondary { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; }
-.actions { flex-wrap: wrap; }
-.actions .el-button { margin: 0; }
-.offline-tasks { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.task-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 20px;
-  padding: 16px 20px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  overflow-wrap: anywhere;
-}
-.task-card > * { grid-column: 1; }
-.task-heading strong { font-size: 15px; }
-.task-heading .el-tag { flex-shrink: 0; }
-.size { font-size: 14px; }
-.task-card .task-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
-.task-card .el-alert { grid-column: 1 / -1; }
-.offline-page > .el-alert { margin-bottom: 16px; }
-.el-pagination { justify-content: flex-end; margin-top: 16px; }
-@media (max-width: 960px) {
-  .task-card { grid-template-columns: minmax(0, 1fr); padding: 14px; }
-  .task-card .task-actions { grid-area: auto; margin-top: 6px; }
-  .task-actions:empty { display: none; }
-  .task-heading { justify-content: space-between; }
-  .el-pagination { justify-content: center; }
-}
-@media (max-width: 600px) {
-  .offline-page { padding: 16px; }
-  h1 { font-size: 22px; }
-  header > .actions { width: 100%; }
-  header > .actions .el-button { flex: 1; }
-}
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.page-heading > .el-button { flex: 0 0 auto; }
+.row-main .el-progress { max-width: 520px; margin-top: 6px; }
+@media (max-width: 700px) { .wide-only { display: none; } .row-side { margin-top: -8px; } }
+.task-error { color: var(--wy-danger-ink) !important; }
 </style>

@@ -1,4 +1,4 @@
-const colors = ['#3973C6', '#6976C8', '#328477', '#9A655F', '#8465A7', '#52768B']
+const colors = ['#3973C6', '#5D6ABD', '#2E7D71', '#9A655F', '#8465A7', '#52768B']
 
 function hash(value: string) {
   let result = 0

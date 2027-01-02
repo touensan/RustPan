@@ -27,5 +27,5 @@ async function testAuth(){authTesting.value=true;error.value='';message.value=''
 onMounted(async()=>{try{Object.assign(form,await api('GET','config'))}catch(e){error.value=e instanceof Error?e.message:'配置读取失败'}})
 </script>
 <style scoped>
-.transfer-settings{margin-top:20px}.transfer-settings h2{margin:0;font-size:17px}.transfer-settings p{color:var(--el-text-color-secondary);line-height:1.65}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.actions .el-button{margin-left:0}.el-alert{margin:12px 0}
+.transfer-settings h2{margin:0;font-size:17px}.transfer-settings p{color:var(--el-text-color-secondary);line-height:1.65}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.actions .el-button{margin-left:0}.el-alert{margin:12px 0}
 </style>

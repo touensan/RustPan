@@ -1,131 +1,153 @@
 <template>
   <div class="app-container files-page" :class="{ 'is-management': management }" @dragover.prevent @drop.prevent="dropFiles">
     <header class="page-heading">
-      <div><h1>{{ fastUpload ? '高速上传' : uploadOnly ? '文件上传' : management ? '文件管理' : trash ? '回收站' : '我的文件' }}</h1><p>{{ fastUpload ? '当前通过亚太上传域名传输；上传完成后可前往主站查看文件。' : uploadOnly ? '选择文件并设置交付方式，上传进度和检测结果会集中显示在这里。' : management ? '查看并维护全站权限范围内的文件。' : trash ? '误删的文件可以恢复，彻底删除后无法找回。' : '查看、搜索和整理自己上传的文件。' }}</p></div>
-      <div class="heading-actions"><el-button v-if="fastUpload" type="primary" plain @click="openRegularUpload">快捷上传</el-button><el-button v-else-if="uploadOnly && fastAvailable" type="primary" plain :loading="fastOpening" @click="openFastUpload">高速上传</el-button><el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button></div>
+      <div><h1>{{ fastUpload ? '高速上传' : uploadOnly ? '文件上传' : management ? '文件管理' : trash ? '回收站' : '我的文件' }}</h1><p v-if="headline">{{ headline }}</p></div>
+      <div class="heading-actions">
+        <el-button v-if="fastUpload" @click="openRegularUpload">快捷上传</el-button>
+        <el-button v-else-if="uploadOnly && fastAvailable" :loading="fastOpening" @click="openFastUpload">高速上传</el-button>
+        <el-button v-if="myFiles && canUpload" :disabled="!quota || loading" @click="quota && accessSettings?.open(quota)"><WyIcon :d="iSettings" /><span class="wide-text">上传默认设置</span></el-button>
+        <el-button v-if="trash && !management && deleteAllowed" type="danger" plain :disabled="!total || batchBusy" @click="emptyTrash">清空回收站</el-button>
+        <el-button v-if="myFiles && canUpload" type="primary" @click="router.push('/pan/upload')"><WyIcon :d="iUpload" /><span>上传文件</span></el-button>
+      </div>
     </header>
 
     <el-alert v-if="error" class="notice" :title="error" type="error" :closable="false" show-icon />
     <el-alert v-if="management && ownerUserId" class="notice owner-filter" :title="`正在管理 ${ownerUserName || `用户 ID ${ownerUserId}`} 的文件`" type="info" :closable="false" show-icon><template #default><el-button link type="primary" @click="clearOwnerFilter">查看全部用户文件</el-button></template></el-alert>
-    <section v-if="quota && !management" class="quota-strip" aria-label="空间使用情况">
-      <div><strong>{{ quota.groupName }}</strong><span>我的用量 {{ formatFileSize(quota.usedBytes) }} / {{ quota.storageBytes === 0 ? '不限' : formatFileSize(quota.storageBytes) }}</span></div>
-      <el-progress :percentage="usage" :show-text="false" :stroke-width="6" />
-      <span>单文件最大 {{ quota.maxFileBytes > 0 ? formatFileSize(quota.maxFileBytes) : '不限制' }}<template v-if="quota.reservedBytes"> · 上传中 {{ formatFileSize(quota.reservedBytes) }}</template></span>
-      <span v-if="quota.sharedSpace">文件归当前账号管理，可自行查看和删除</span>
-      <span v-if="quota.canPurchaseOverage">超额空间 ¥{{ (quota.overageCentsPerGib / 100).toFixed(2) }}/GiB · 余额 ¥{{ (quota.balanceCents / 100).toFixed(2) }}，上传前确认费用</span>
-    </section>
 
-    <div v-if="uploadOnly && canUpload" ref="dropArea" tabindex="0" class="upload-zone">
-      <el-icon><UploadFilled /></el-icon>
-      <div><strong>将文件拖到这里，或选择文件上传</strong><p>支持批量、拖放或粘贴文件；文件夹中的文件将分别上传。</p></div>
-      <div class="upload-buttons">
-        <el-button type="primary" :icon="Upload" @click="fileInput?.click()">选择文件</el-button>
-        <el-button @click="folderInput?.click()">选择文件夹</el-button>
-        <el-button v-if="!fastUpload && auth.hasPermi('pan:offline:create')" type="primary" plain :icon="Download" @click="offlineDialog?.open()">离线上传</el-button>
+    <div v-if="uploadOnly && canUpload" class="upload-layout">
+      <div ref="dropArea" tabindex="0" class="upload-zone">
+        <span class="kind-tile"><WyIcon :d="iUpload" /></span>
+        <strong>将文件拖到这里，或选择文件上传</strong>
+        <p>支持批量、拖放或粘贴文件；文件夹中的文件将分别上传。</p>
+        <div class="upload-buttons">
+          <el-button type="primary" @click="fileInput?.click()"><WyIcon :d="iPlus" /><span>选择文件</span></el-button>
+          <el-button @click="folderInput?.click()"><WyIcon :d="iFolder" /><span>选择文件夹</span></el-button>
+          <el-button v-if="!fastUpload && auth.hasPermi('pan:offline:create')" @click="offlineDialog?.open()"><WyIcon :d="iLink" /><span>离线上传</span></el-button>
+        </div>
+        <input ref="fileInput" class="hidden-input" type="file" multiple aria-label="选择上传文件" @change="selectFiles" />
+        <input ref="folderInput" class="hidden-input" type="file" multiple webkitdirectory directory aria-label="选择上传文件夹" @change="selectFiles" />
       </div>
-      <input ref="fileInput" class="hidden-input" type="file" multiple aria-label="选择上传文件" @change="selectFiles" />
-      <input ref="folderInput" class="hidden-input" type="file" multiple webkitdirectory directory aria-label="选择上传文件夹" @change="selectFiles" />
-      <div class="delivery-preset" aria-label="上传交付设置">
-        <el-select v-if="quota?.paidEntitlement" v-model="uploadPreset.visibility" aria-label="文件可见性"><el-option :label="'默认 · ' + visibilityLabel(quota.uploadDefaults?.visibility || 'public')" value="default" /><el-option label="仅自己可见" value="private" /><el-option label="仅链接访问" value="hidden" /><el-option label="公开展示" value="public" /></el-select><span v-else>免费存储：文件固定在公共列表展示</span>
-        <div><el-input :disabled="uploadPreset.clearCode" v-model="uploadPreset.extractionCode" name="file-upload-access-code" type="password" show-password maxlength="32" :placeholder="quota?.uploadDefaults?.passwordRequired ? '已启用默认提取码，输入可替换' : '提取码（可选，4–32字符）'" aria-label="上传提取码" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other" :readonly="!codeInputActive" @focus="codeInputActive = true" />
-        <el-checkbox v-if="quota?.uploadDefaults?.passwordRequired" v-model="uploadPreset.clearCode">本次不使用提取码</el-checkbox></div>
-        <span>{{ quota?.paidEntitlement ? '付费会员支持异步审核：上传后立即可正常显示与下载，后台 AI 审核发现违规时才会拦截。' : '设置会在加入队列时固定；检测通过前始终不可预览或下载。' }}</span>
-      </div>
+      <aside class="upload-settings" aria-label="上传交付设置">
+        <h2>上传设置</h2>
+        <div class="setting-field"><span>谁可以看到</span>
+          <el-select v-if="quota?.paidEntitlement" v-model="uploadPreset.visibility" aria-label="文件可见性"><el-option :label="'默认 · ' + visibilityLabel(quota.uploadDefaults?.visibility || 'public')" value="default" /><el-option label="仅自己可见" value="private" /><el-option label="仅链接访问" value="hidden" /><el-option label="公开展示" value="public" /></el-select>
+          <b v-else>免费存储：文件固定在公共列表展示</b></div>
+        <div class="setting-field"><span>提取码</span><el-input :disabled="uploadPreset.clearCode" v-model="uploadPreset.extractionCode" name="file-upload-access-code" type="password" show-password maxlength="32" :placeholder="quota?.uploadDefaults?.passwordRequired ? '已启用默认提取码，输入可替换' : '提取码（可选，4–32字符）'" aria-label="上传提取码" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other" :readonly="!codeInputActive" @focus="codeInputActive = true" />
+          <el-checkbox v-if="quota?.uploadDefaults?.passwordRequired" v-model="uploadPreset.clearCode">本次不使用提取码</el-checkbox></div>
+        <p class="setting-note">{{ quota?.paidEntitlement ? '付费会员支持异步审核：上传后立即可正常显示与下载，后台 AI 审核发现违规时才会拦截。' : '设置会在加入队列时固定；检测通过前始终不可预览或下载。' }}</p>
+        <div v-if="quota" class="quota-block" aria-label="空间使用情况">
+          <div><span>{{ quota.groupName }}</span><b>{{ formatFileSize(quota.usedBytes) }} / {{ quota.storageBytes === 0 ? '不限' : formatFileSize(quota.storageBytes) }}</b></div>
+          <el-progress :percentage="usage" :show-text="false" :stroke-width="6" />
+          <p>单文件最大 {{ quota.maxFileBytes > 0 ? formatFileSize(quota.maxFileBytes) : '不限制' }}<template v-if="quota.reservedBytes"> · 上传中 {{ formatFileSize(quota.reservedBytes) }}</template></p>
+          <p v-if="quota.sharedSpace">文件归当前账号管理，可自行查看和删除</p>
+          <p v-if="quota.canPurchaseOverage">超额空间 ¥{{ (quota.overageCentsPerGib / 100).toFixed(2) }}/GiB · 余额 ¥{{ (quota.balanceCents / 100).toFixed(2) }}，上传前确认费用</p>
+        </div>
+      </aside>
     </div>
+    <el-card v-else-if="uploadOnly && quota" shadow="never"><el-empty description="当前账号暂时不能上传文件，可联系管理员开通" :image-size="80" /></el-card>
 
     <OfflineDialog v-if="uploadOnly && !fastUpload" ref="offlineDialog" @created="offlineQueued = true" />
     <el-alert v-if="uploadOnly && offlineQueued" class="notice" type="success" show-icon @close="offlineQueued = false">
       <template #title>离线任务已提交，保存后可在我的文件中查看。<el-button v-if="auth.hasPermi('pan:offline:list')" link type="primary" @click="router.push('/pan/offline')">查看离线任务</el-button></template>
     </el-alert>
-    <el-card v-if="uploadOnly && queue.length" shadow="never" class="upload-card">
-      <template #header><div class="card-heading"><strong>上传任务 <span class="secondary">{{ queue.filter(item => item.state === 'done').length }}/{{ queue.length }}</span></strong><div><el-button link :disabled="!queue.some(item => item.selected && item.fileId)" @click="copySelectedDeliveries">批量复制已选</el-button><el-button link @click="clearFinished">清除已完成</el-button></div></div></template>
+    <section v-if="uploadOnly && queue.length" class="files-card upload-card">
+      <header class="card-heading"><h2>上传任务 <span class="secondary">{{ queue.filter(item => item.state === 'done').length }}/{{ queue.length }}</span></h2><div><el-button link type="primary" :disabled="!queue.some(item => item.selected && item.fileId)" @click="copySelectedDeliveries">批量复制已选</el-button><el-button link type="primary" @click="clearFinished">清除已完成</el-button></div></header>
       <p class="queue-hint">上传中断后，可以重试或重新选择同一文件继续上传。</p>
       <div v-for="item in queue" :key="item.key" class="upload-task">
-        <div class="task-title"><strong :title="item.file.name">{{ item.file.name }}</strong><span>{{ formatFileSize(item.file.size) }} · {{ uploadLabels[item.state] }}</span></div>
-        <el-progress :percentage="item.progress" :status="item.state === 'done' ? 'success' : item.state === 'error' ? 'exception' : item.state === 'paused' ? 'warning' : undefined" :stroke-width="6" />
-        <p v-if="item.state === 'uploading'" class="task-transfer">{{ formatFileSize(item.transferredBytes || 0) }} / {{ formatFileSize(item.file.size) }}<template v-if="item.speedBps"> · {{ formatFileSize(item.speedBps) }}/s · 约 {{ etaText(item.etaSeconds) }}</template></p>
-        <p v-if="item.message" class="task-message" :class="{ failure: item.state === 'error' }">{{ item.message }}</p>
-        <section v-if="item.state === 'done' && item.fileId" class="delivery-result">
-          <div class="delivery-heading"><el-checkbox v-model="item.selected">选择此结果</el-checkbox><span>{{ visibilityLabel(item.visibility || item.targetVisibility) }}<template v-if="item.passwordRequired"> · 需提取码</template></span></div>
-          <SecuritySummary :summary="item.securitySummary" compact />
-          <div class="delivery-actions"><a :href="item.detailUrl" target="_blank" rel="noopener">文件详情</a><a v-if="item.previewUrl" :href="item.previewUrl" target="_blank" rel="noopener">在线预览</a><a v-if="item.downloadUrl" :href="item.downloadUrl">下载文件</a><button type="button" @click="copyDelivery(item)">复制交付信息</button></div>
-        </section>
+        <FileTile :name="item.file.name" :size="42" />
+        <div class="task-main">
+          <div class="task-title"><strong :title="item.file.name">{{ item.file.name }}</strong><span>{{ uploadLabels[item.state] }}<template v-if="!['done', 'cancelled'].includes(item.state)"> · {{ item.progress }}%</template></span></div>
+          <el-progress v-if="item.state !== 'done'" :percentage="item.progress" :status="item.state === 'error' ? 'exception' : item.state === 'paused' ? 'warning' : undefined" :show-text="false" :stroke-width="5" />
+          <p class="task-transfer">{{ item.state === 'uploading' ? `${formatFileSize(item.transferredBytes || 0)} / ` : '' }}{{ formatFileSize(item.file.size) }}<template v-if="item.state === 'uploading' && item.speedBps"> · {{ formatFileSize(item.speedBps) }}/s · 约 {{ etaText(item.etaSeconds) }}</template></p>
+          <p v-if="item.message" class="task-message" :class="{ failure: item.state === 'error' }">{{ item.message }}</p>
+        </div>
         <div class="task-actions">
-          <el-button v-if="['uploading','completing','queued'].includes(item.state)" link @click="pause(item)">暂停</el-button>
+          <el-button v-if="['uploading','completing','queued'].includes(item.state)" link type="primary" @click="pause(item)">暂停</el-button>
           <el-button v-if="['paused','error'].includes(item.state)" link type="primary" @click="resume(item)">{{ item.state === 'error' ? '重试' : '继续' }}</el-button>
           <el-button v-if="!['done','cancelled','cancelling'].includes(item.state)" link type="danger" @click="cancel(item)">取消上传</el-button>
         </div>
+        <section v-if="item.state === 'done' && item.fileId" class="delivery-result">
+          <div class="delivery-heading"><el-checkbox v-model="item.selected">选择此结果</el-checkbox><span>{{ visibilityLabel(item.visibility || item.targetVisibility) }}<template v-if="item.passwordRequired"> · 需提取码</template></span></div>
+          <SecuritySummary :summary="item.securitySummary" compact />
+          <div class="delivery-actions"><button type="button" @click="copyDelivery(item)"><WyIcon :d="iCopy" />复制交付信息</button><a :href="item.detailUrl" target="_blank" rel="noopener">文件详情</a><a v-if="item.previewUrl" :href="item.previewUrl" target="_blank" rel="noopener">在线预览</a><a v-if="item.downloadUrl" :href="item.downloadUrl">下载文件</a></div>
+        </section>
       </div>
-    </el-card>
+    </section>
 
     <template v-if="!uploadOnly">
-    <el-form :inline="true" class="search-form" @submit.prevent="search">
-      <el-form-item label="文件搜索"><el-input v-model="filters.keyword" placeholder="名称、编号、MD5或类型" clearable maxlength="180" @keyup.enter="search" /></el-form-item>
-      <el-form-item v-if="!route.path.endsWith('/recycle')" label="检测标签"><el-select v-model="filters.status" clearable placeholder="全部状态" @change="statusChanged">
-        <el-option label="已通过" value="passed" /><el-option label="检测中" value="detecting" /><el-option label="审核中（全部未结案）" value="queued" /><el-option label="检测异常" value="retry_wait" /><el-option label="未通过" value="blocked" /><el-option v-if="management" label="回收站" value="trash" />
-      </el-select></el-form-item>
-      <el-form-item label="排序"><el-select v-model="filters.sort" aria-label="文件排序" @change="sortChanged"><el-option label="最近上传" value="latest" /><el-option label="最近30天下载最多" value="recent_downloads" /><el-option label="最早上传" value="oldest" /><el-option label="文件从大到小" value="size_desc" /><el-option label="文件从小到大" value="size_asc" /><el-option label="最近访问最多" value="active" /><el-option label="完整下载最多" value="downloads" /><el-option v-if="management" label="队列：下一个优先" value="queue_next" /><el-option v-if="management" label="队列：最后一个优先" value="queue_last" /></el-select></el-form-item>
-      <el-form-item><el-button type="primary" :icon="Search" @click="search">搜索</el-button><el-button :icon="Refresh" @click="reset">重置</el-button></el-form-item>
-    </el-form>
+    <section class="files-card" :class="{ 'has-selection': selected.length, 'is-selecting': selecting }">
+      <form class="files-tools" @submit.prevent>
+        <el-input v-model="filters.keyword" class="files-search" placeholder="搜索名称、编号、MD5 或类型" clearable maxlength="180" aria-label="文件搜索" enterkeyhint="search" @keyup.enter="search" @clear="search"><template #prefix><WyIcon :d="iSearch" /></template></el-input>
+        <el-select v-model="filters.sort" class="files-sort" aria-label="文件排序" @change="sortChanged"><el-option label="最近上传" value="latest" /><el-option label="最近30天下载最多" value="recent_downloads" /><el-option label="最早上传" value="oldest" /><el-option label="文件从大到小" value="size_desc" /><el-option label="文件从小到大" value="size_asc" /><el-option label="最近访问最多" value="active" /><el-option label="完整下载最多" value="downloads" /><el-option v-if="management" label="队列：下一个优先" value="queue_next" /><el-option v-if="management" label="队列：最后一个优先" value="queue_last" /></el-select>
+        <div v-if="!route.path.endsWith('/recycle')" class="wy-seg files-status" role="group" aria-label="检测标签"><button v-for="item in statusTabs" :key="item.value" type="button" :class="{ 'is-active': filters.status === item.value }" :aria-pressed="filters.status === item.value" :title="item.title" @click="pickStatus(item.value)">{{ item.label }}</button></div>
+        <div class="tools-end">
+          <span class="mobile-total">共 {{ total }} 个文件</span>
+          <el-button v-if="selectionAllowed" class="mobile-only" :disabled="!files.length" @click="toggleSelecting">{{ selecting ? '完成' : '选择' }}</el-button>
+          <el-button v-if="selectionAllowed && selecting" class="mobile-only" :disabled="!selectableFiles.length || batchBusy" @click="togglePageSelection">{{ pageFullySelected ? '取消全选' : '全选本页' }}</el-button>
+          <div v-if="!management" class="wy-seg view-switch" role="group" aria-label="显示方式"><button type="button" :class="{ 'is-active': view === 'list' }" aria-label="列表" title="列表" @click="setView('list')"><WyIcon :d="iList" /></button><button type="button" :class="{ 'is-active': view === 'grid' }" aria-label="卡片" title="卡片" @click="setView('grid')"><WyIcon :d="iGrid" /></button></div>
+          <button class="icon-btn" type="button" aria-label="刷新" title="刷新" :disabled="loading" @click="load"><WyIcon :d="iRefresh" /></button>
+        </div>
+      </form>
 
-    <div class="file-toolbar">
-      <div class="batch-buttons">
-        <el-button v-if="selectionAllowed" class="mobile-select-all" plain :disabled="!selectableFiles.length || batchBusy" @click="togglePageSelection">{{ pageFullySelected ? '取消全选' : '全选本页' }}</el-button>
-        <el-button v-if="myFiles && canUpload" type="primary" plain :disabled="!quota || loading" @click="quota && accessSettings?.open(quota)">上传默认设置</el-button>
-        <el-button v-if="canBatchAccess" :disabled="!quota || !selected.length || batchBusy" @click="quota && selected.length && accessSettings?.open(quota, selected)">批量设置</el-button>
-        <template v-if="deleteAllowed">
-          <el-button v-if="trash" type="success" plain :icon="RefreshLeft" :disabled="!selected.length || batchBusy" @click="mutate('restore', selected)">恢复</el-button>
-          <el-button type="danger" plain :icon="Delete" :disabled="!selected.length || batchBusy" @click="mutate(trash ? 'purge' : 'trash', selected)">{{ trash ? '彻底删除' : '移入回收站' }}</el-button>
-          <el-button v-if="trash && !management" type="danger" text :disabled="!total || batchBusy" @click="emptyTrash">清空回收站</el-button>
-        </template>
-        <el-button v-if="canMaintainBatch" type="primary" plain :disabled="!selected.length || batchBusy" @click="openMaintenance">批量维护</el-button>
-        <el-dropdown v-if="canReview" trigger="click" @command="openBatchReview"><el-button type="warning" plain :disabled="!selected.length || batchBusy">批量审核<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="approve">解封 / 人工通过</el-dropdown-item><el-dropdown-item command="block">封禁文件</el-dropdown-item><el-dropdown-item command="rescan">重新检测（排队）</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
-        <el-button v-if="canZip" :icon="Download" :disabled="!selected.length || batchBusy" @click="openZip">打包下载</el-button><el-button v-if="!management && zipIds.length && auth.hasPermi('pan:zip:list')" text @click="zipVisible = true">打包任务</el-button><span v-if="selected.length" class="secondary">已选择 {{ selected.length }} 项</span>
+      <div v-if="selected.length" class="batch-bar" role="toolbar" aria-label="批量操作">
+        <button class="icon-btn" type="button" aria-label="取消选择" title="取消选择" @click="clearSelected"><WyIcon :d="iClose" /></button>
+        <strong>已选 {{ selected.length }} 项</strong>
+        <div class="batch-buttons">
+          <el-button v-if="canBatchAccess" :disabled="!quota || batchBusy" @click="quota && accessSettings?.open(quota, selected)">批量设置</el-button>
+          <el-button v-if="canMaintainBatch" :disabled="batchBusy" @click="openMaintenance">批量维护</el-button>
+          <el-dropdown v-if="canReview" trigger="click" @command="openBatchReview"><el-button :disabled="batchBusy">批量审核<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="approve">解封 / 人工通过</el-dropdown-item><el-dropdown-item command="block">封禁文件</el-dropdown-item><el-dropdown-item command="rescan">重新检测（排队）</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
+          <el-button v-if="canZip" :disabled="batchBusy" @click="openZip">打包下载</el-button>
+          <template v-if="deleteAllowed">
+            <el-button v-if="trash" :disabled="batchBusy" @click="mutate('restore', selected)">恢复</el-button>
+            <el-button type="danger" plain :disabled="batchBusy" @click="mutate(trash ? 'purge' : 'trash', selected)">{{ trash ? '彻底删除' : '移入回收站' }}</el-button>
+          </template>
+        </div>
       </div>
-      <span class="secondary">共 {{ total }} 个文件</span>
-    </div>
 
-    <el-alert v-if="batchFailures.length" class="notice" type="warning" :closable="true" @close="batchFailures = []" title="部分文件未处理成功" show-icon>
-      <p v-for="failure in batchFailures" :key="failure.fileId" class="failure-detail">{{ failure.name }}：{{ failure.message }}</p>
-    </el-alert>
+      <el-alert v-if="batchFailures.length" class="notice" type="warning" :closable="true" @close="batchFailures = []" title="部分文件未处理成功" show-icon>
+        <p v-for="failure in batchFailures" :key="failure.fileId" class="failure-detail">{{ failure.name }}：{{ failure.message }}</p>
+      </el-alert>
 
-    <el-table ref="table" v-loading="loading || batchBusy" class="desktop-table" :data="files" row-key="fileId" @selection-change="selectionChanged">
-      <el-table-column v-if="selectionAllowed" type="selection" width="45" :selectable="selectable" />
-      <el-table-column label="文件名称" min-width="220"><template #default="{ row }"><button type="button" class="file-name file-name-button" @click="openFileDetail(row)"><el-icon><Document /></el-icon><span :title="row.name">{{ row.name }}</span></button><div v-if="myFiles" class="access-summary">{{ visibilityLabel(row.visibility) }} · {{ row.passwordRequired ? '需提取码' : '无提取码' }}</div></template></el-table-column>
-      <el-table-column label="大小" width="90"><template #default="{ row }">{{ formatFileSize(row.byteSize) }}</template></el-table-column>
-      <el-table-column label="检测状态" min-width="240"><template #default="{ row }"><SecuritySummary v-if="row.securitySummary" :summary="row.securitySummary" :queue-ahead="row.queueAhead ?? row.queue_ahead" :eta-seconds="row.etaSeconds ?? row.eta_seconds" :details-button="!management" compact /><template v-else><el-tag :type="fileStatus(row).type" size="small">{{ fileStatus(row).label }}</el-tag><span v-if="queueStatusText(row)" class="queue-inline">{{ queueStatusText(row) }}</span></template><span v-if="management && row.queueRank" class="queue-inline">当前队列第 {{ row.queueRank }} 位</span></template></el-table-column>
-      <el-table-column label="文件服务" min-width="110"><template #default="{ row }"><el-tag size="small" :type="row.storageProfile?.speedClass === 'high_speed' ? 'success' : 'info'">{{ row.storageProfile?.speedClass === 'high_speed' ? '高速文件' : '普通文件' }}</el-tag></template></el-table-column>
-      <el-table-column v-if="management" label="上传来源" min-width="170"><template #default="{ row }"><div class="desktop-origin"><span>{{ row.uploadIp || '未记录' }}</span><small>{{ row.uploadIpLocation || (row.uploadIp ? '归属地查询中' : '历史文件') }}</small></div></template></el-table-column>
-      <el-table-column v-if="management" label="上传者" min-width="150"><template #default="{ row }"><div v-if="row.userId" class="desktop-origin"><span>{{ row.uploaderName || row.uploaderUserName || '未命名用户' }}</span><small>ID: {{ row.userId }}<template v-if="row.uploaderUserName && row.uploaderUserName !== row.uploaderName"> · {{ row.uploaderUserName }}</template></small></div><span v-else>游客</span></template></el-table-column>
-      <el-table-column :label="trash ? '删除时间' : '上传时间'" width="160"><template #default="{ row }">{{ formatTime(trash ? row.deletedAt : row.createdAt) }}</template></el-table-column>
-      <el-table-column label="操作" :min-width="management ? 310 : 205"><template #default="{ row }"><div class="row-actions">
-        <template v-if="trash"><el-button v-if="allowed('delete', row)" link type="primary" @click="mutate('restore', [row.fileId])">恢复</el-button><el-button v-if="allowed('delete', row)" link type="danger" @click="mutate('purge', [row.fileId])">彻底删除</el-button></template>
-        <template v-else><el-button v-if="management && canReview" link type="primary" @click="openFileDetail(row)">详情/预览</el-button><el-tooltip content="检测通过后可下载" :disabled="mayDownload(row)"><span><el-button v-if="allowed('download', row)" link type="primary" :disabled="!mayDownload(row)" :loading="downloading.has(row.fileId)" @click="download(row)">下载</el-button></span></el-tooltip><el-button v-if="allowed('edit', row)" link type="primary" @click="openRename(row)">重命名</el-button><el-button v-if="allowed('edit', row)" link type="primary" @click="openLink(row)">外链设置</el-button><el-dropdown v-if="management && canReview" trigger="click" @command="reviewCommand(row, $event)"><el-button link type="primary">更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="approve">{{ row.securityStatus === 'blocked' ? '解封 / 人工通过' : '人工通过' }}</el-dropdown-item><el-dropdown-item command="block" divided>封禁</el-dropdown-item><el-dropdown-item command="rescan">重新检测</el-dropdown-item></el-dropdown-menu></template></el-dropdown><el-button v-if="allowed('delete', row)" link type="danger" @click="mutate('trash', [row.fileId])">删除</el-button></template>
-      </div></template></el-table-column>
-      <template #empty><el-empty :description="error ? '加载失败，请重试' : trash ? '回收站是空的' : filters.keyword || filters.status ? '没有找到匹配的文件' : '还没有文件，上传一个试试'" :image-size="75" /></template>
-    </el-table>
+      <el-table v-if="view === 'list' || management" ref="table" v-loading="loading || batchBusy" class="desktop-table" :data="files" row-key="fileId" @selection-change="selectionChanged">
+        <el-table-column v-if="selectionAllowed" type="selection" width="44" :selectable="selectable" />
+        <el-table-column label="文件名称" min-width="250"><template #default="{ row }"><button type="button" class="file-name" @click="openFileDetail(row)"><FileTile :name="row.name" :size="40" /><span class="file-name-copy"><strong :title="row.name">{{ row.name }}</strong><small>{{ fileNote(row) }}</small></span></button></template></el-table-column>
+        <el-table-column label="大小" width="92"><template #default="{ row }"><span class="cell-muted">{{ formatFileSize(row.byteSize) }}</span></template></el-table-column>
+        <el-table-column label="检测状态" :min-width="management ? 170 : 150"><template #default="{ row }"><SecuritySummary v-if="row.securitySummary" :summary="row.securitySummary" :queue-ahead="row.queueAhead ?? row.queue_ahead" :eta-seconds="row.etaSeconds ?? row.eta_seconds" :details-button="false" compact quiet /><template v-else><el-tag :type="fileStatus(row).type" size="small">{{ fileStatus(row).label }}</el-tag><span v-if="queueStatusText(row)" class="queue-inline">{{ queueStatusText(row) }}</span></template><span v-if="management && row.queueRank" class="queue-inline">当前队列第 {{ row.queueRank }} 位</span></template></el-table-column>
+        <el-table-column v-if="management" label="上传者" min-width="180"><template #default="{ row }"><div class="desktop-origin"><span :title="row.uploaderUserName || ''">{{ row.userId ? row.uploaderName || row.uploaderUserName || '未命名用户' : '游客' }}<template v-if="row.userId && row.uploaderUserName && row.uploaderUserName !== row.uploaderName">（{{ row.uploaderUserName }}）</template></span><small :title="[row.uploadIp && `上传 IP ${row.uploadIp}`, row.uploadIpLocation].filter(Boolean).join(' · ')"><template v-if="row.userId">ID: {{ row.userId }} · </template>{{ row.uploadIp || '未记录 IP' }}<template v-if="row.uploadIpLocation"> · {{ row.uploadIpLocation }}</template></small></div></template></el-table-column>
+        <el-table-column :label="trash ? '删除时间' : '上传时间'" width="142"><template #default="{ row }"><span class="cell-muted">{{ formatTime(trash ? row.deletedAt : row.createdAt) }}</span></template></el-table-column>
+        <el-table-column label="操作" align="right" :width="trash ? 150 : 128" :fixed="management && !wideScreen ? false : 'right'"><template #default="{ row }"><div class="row-actions">
+          <template v-if="trash"><template v-if="allowed('delete', row)"><el-button link type="primary" @click="mutate('restore', [row.fileId])">恢复</el-button><el-button link type="danger" @click="mutate('purge', [row.fileId])">彻底删除</el-button></template></template>
+          <template v-else><button v-if="management && canReview" class="icon-btn" type="button" aria-label="详情/预览" title="详情/预览" @click="openFileDetail(row)"><WyIcon :d="iEye" /></button><button v-else-if="allowed('edit', row)" class="icon-btn" type="button" aria-label="外链设置" title="外链设置" @click="openLink(row)"><WyIcon :d="iLink" /></button><button v-if="allowed('download', row)" class="icon-btn" type="button" aria-label="下载" :title="mayDownload(row) ? '下载' : '检测通过后可下载'" :disabled="!mayDownload(row) || downloading.has(row.fileId)" @click="download(row)"><WyIcon :d="iDownload" /></button><RowMenu :items="rowItems(row)" :label="`${row.name} 的更多操作`" @select="rowCommand(row, $event)" /></template>
+        </div></template></el-table-column>
+        <template #empty><el-empty :description="emptyText" :image-size="75" /></template>
+      </el-table>
 
-    <div v-loading="loading || batchBusy" class="mobile-files">
-      <el-empty v-if="!files.length" :description="error ? '加载失败，请重试' : trash ? '回收站是空的' : '没有找到文件'" :image-size="70" />
-      <article v-for="file in files" :key="file.fileId" class="mobile-file">
-        <div class="mobile-name"><el-checkbox v-if="selectionAllowed" :model-value="selected.includes(file.fileId)" :disabled="!selectable(file)" :aria-label="`选择 ${file.name}`" @change="value => toggleSelected(file.fileId, !!value)" /><el-icon><Document /></el-icon><button type="button" :title="file.name" @click="management && canReview ? openFileDetail(file) : undefined">{{ file.name }}</button></div>
-        <div class="mobile-meta"><span>{{ formatFileSize(file.byteSize) }}</span><span>{{ formatTime(trash ? file.deletedAt : file.createdAt) }}</span></div>
-        <div v-if="!file.securitySummary || management" class="mobile-status"><el-tag v-if="!file.securitySummary" size="small" :type="fileStatus(file).type">{{ fileStatus(file).label }}</el-tag><span v-if="!file.securitySummary && queueStatusText(file)" class="queue-inline">{{ queueStatusText(file) }}</span><span v-if="management" class="secondary">{{ file.userId ? `${file.uploaderName || file.uploaderUserName || '未命名用户'} · ID: ${file.userId}` : '游客上传' }}</span></div>
-        <div v-if="myFiles" class="access-summary">{{ visibilityLabel(file.visibility) }} · {{ file.passwordRequired ? '需提取码' : '无提取码' }}</div>
-        <SecuritySummary v-if="file.securitySummary" :summary="file.securitySummary" :queue-ahead="file.queueAhead ?? file.queue_ahead" :eta-seconds="file.etaSeconds ?? file.eta_seconds" :details-button="!management" compact class="mobile-security" />
-        <p v-if="management && file.queueRank" class="secondary">当前队列第 {{ file.queueRank }} 位</p>
-        <div v-if="file.storageProfile" class="storage-tags">
-          <el-tag size="small" :type="file.storageProfile.speedClass === 'high_speed' ? 'success' : 'info'">{{ file.storageProfile.speedClass === 'high_speed' ? '高速文件' : '普通文件' }}</el-tag>
-        </div>
-        <div v-if="file.uploadIp" class="upload-origin"><span>上传 IP {{ file.uploadIp }}</span><span>{{ file.uploadIpLocation || '归属地查询中' }}</span></div>
-        <div class="row-actions">
-          <template v-if="trash"><el-button v-if="allowed('delete', file)" link type="primary" @click="mutate('restore', [file.fileId])">恢复</el-button><el-button v-if="allowed('delete', file)" link type="danger" @click="mutate('purge', [file.fileId])">彻底删除</el-button></template>
-          <template v-else><el-button v-if="management && canReview" link type="primary" @click="openFileDetail(file)">详情/预览</el-button><el-button v-if="allowed('download', file)" link type="primary" :disabled="!mayDownload(file)" :loading="downloading.has(file.fileId)" @click="download(file)">下载</el-button><el-button v-if="allowed('edit', file)" link type="primary" @click="openRename(file)">重命名</el-button><el-button v-if="allowed('edit', file)" link type="primary" @click="openLink(file)">外链设置</el-button><el-button v-if="management && canReview" link type="warning" @click="reviewCommand(file,'rescan')">重新检测</el-button><el-button v-if="management && canReview" link type="danger" @click="reviewCommand(file,'block')">封禁</el-button><el-button v-if="allowed('delete', file)" link type="danger" @click="mutate('trash', [file.fileId])">删除</el-button></template>
-        </div>
-      </article>
-    </div>
+      <div v-else v-loading="loading || batchBusy" class="file-grid">
+        <el-empty v-if="!files.length" :description="emptyText" :image-size="75" />
+        <article v-for="file in files" :key="file.fileId" :class="{ 'is-picked': selected.includes(file.fileId) }">
+          <div class="grid-top"><el-checkbox v-if="selectionAllowed" :model-value="selected.includes(file.fileId)" :disabled="!selectable(file)" :aria-label="`选择 ${file.name}`" @change="value => toggleSelected(file.fileId, !!value)" /><RowMenu :items="menuItems(file)" :label="`${file.name} 的更多操作`" @select="rowCommand(file, $event)" /></div>
+          <button type="button" class="grid-open" @click="openFileDetail(file)"><FileTile :name="file.name" :size="68" /><strong :title="file.name">{{ file.name }}</strong><small>{{ formatFileSize(file.byteSize) }} · {{ formatTime(trash ? file.deletedAt : file.createdAt).slice(0, 10) }}</small></button>
+          <el-tag size="small" :type="fileStatus(file).type">{{ file.securitySummary?.displayStatus || fileStatus(file).label }}</el-tag>
+        </article>
+      </div>
 
-    <div class="file-pagination"><el-select v-model="pageSize" aria-label="每页文件数量" @change="search"><el-option v-for="size in [5,10,20,50,100,200]" :key="size" :label="`${size} 条/页`" :value="size" /></el-select><el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" :pager-count="5" layout="prev, pager, next, jumper" background @current-change="load" /></div>
+      <div v-loading="loading || batchBusy" class="mobile-files">
+        <el-empty v-if="!files.length" :description="emptyText" :image-size="70" />
+        <article v-for="file in files" :key="file.fileId" class="mobile-file">
+          <el-checkbox v-if="selectionAllowed && selecting" :model-value="selected.includes(file.fileId)" :disabled="!selectable(file)" :aria-label="`选择 ${file.name}`" @change="value => toggleSelected(file.fileId, !!value)" />
+          <FileTile :name="file.name" :size="44" />
+          <div class="mobile-main">
+            <button type="button" class="mobile-name" :title="file.name" @click="openFileDetail(file)">{{ file.name }}</button>
+            <p>{{ formatFileSize(file.byteSize) }} · {{ formatTime(trash ? file.deletedAt : file.createdAt) }}</p>
+            <p v-if="management">{{ file.userId ? `${file.uploaderName || file.uploaderUserName || '未命名用户'} · ID: ${file.userId}` : '游客上传' }}<template v-if="file.uploadIp"> · {{ file.uploadIp }}<template v-if="file.uploadIpLocation"> {{ file.uploadIpLocation }}</template></template></p>
+            <div class="mobile-status"><SecuritySummary v-if="file.securitySummary" :summary="file.securitySummary" :queue-ahead="file.queueAhead ?? file.queue_ahead" :eta-seconds="file.etaSeconds ?? file.eta_seconds" :details-button="false" compact quiet /><el-tag v-else size="small" :type="fileStatus(file).type">{{ fileStatus(file).label }}</el-tag><span v-if="!file.securitySummary && queueStatusText(file)" class="queue-inline">{{ queueStatusText(file) }}</span><span v-if="management && file.queueRank" class="queue-inline">当前队列第 {{ file.queueRank }} 位</span><span class="mobile-note">{{ fileNote(file) }}</span></div>
+          </div>
+          <RowMenu :items="menuItems(file)" :label="`${file.name} 的更多操作`" @select="rowCommand(file, $event)" />
+        </article>
+      </div>
+
+      <div class="file-pagination"><span class="secondary">共 {{ total }} 个文件</span><el-button v-if="!management && zipIds.length && auth.hasPermi('pan:zip:list')" link type="primary" @click="zipVisible = true">打包任务</el-button><el-select v-model="pageSize" aria-label="每页文件数量" @change="search"><el-option v-for="size in [5,10,20,50,100,200]" :key="size" :label="`${size} 条/页`" :value="size" /></el-select><el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" :pager-count="5" layout="prev, pager, next" background @current-change="load" /></div>
+    </section>
 
     <PanZipDialog v-model="zipVisible" :file-ids="zipIds" :can-create="auth.hasPermi('pan:zip:create')" :can-list="auth.hasPermi('pan:zip:list')" :can-download="auth.hasPermi('pan:zip:download')" />
     <ManagementFileBatch v-model="maintenanceVisible" :files="maintenanceFiles" @saved="load" />
@@ -149,8 +171,13 @@
 <script setup lang="ts">
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import { ElMessage, ElMessageBox, type ElTable } from 'element-plus'
-import { ArrowDown, Delete, Document, Download, Refresh, RefreshLeft, Search, Upload, UploadFilled } from '@element-plus/icons-vue'
+import { ArrowDown } from '@element-plus/icons-vue'
+import WyIcon from '@/components/WyIcon.vue'
+import RowMenu, { type RowMenuItem } from '@/components/RowMenu.vue'
+import { iCheck, iClose, iCopy, iDownload, iEye, iFolder, iGrid, iLink, iList, iLock, iPlus, iRefresh, iRename, iRestore, iSearch, iSettings, iTrash, iUpload } from '@/icons/line'
+import FileTile from '@/components/FileTile.vue'
 import auth from '@/plugins/auth'
 import OfflineDialog from '../offline/OfflineDialog.vue'
 import AccessSettings from './AccessSettings.vue'
@@ -172,6 +199,8 @@ function openLink(file: PanFile) { linkTarget.value = file; linkVisible.value = 
 const offlineDialog = ref<InstanceType<typeof OfflineDialog>>()
 const offlineQueued = ref(false)
 const route = useRoute(), router = useRouter()
+// 管理端操作列较宽：屏幕够宽时固定在右侧，窄屏随表格横向滚动。
+const wideScreen = useMediaQuery('(min-width: 1200px)')
 const user = useUserStore()
 const management = computed(() => route.path.startsWith('/manage/'))
 const fastUpload = computed(() => route.path === '/fast-upload')
@@ -236,6 +265,55 @@ const usage = computed(() => !quota.value?.storageBytes ? 0 : Math.min(100, Math
 const message = (cause: unknown) => cause instanceof Error ? cause.message : '操作未完成，请重试'
 const formatTime = (value?: string | null) => formatPanTime(value, false)
 const allowed = (action: string, file: PanFile) => auth.hasPermi(`${String(file.userId) === String(user.id) ? 'pan:file' : 'pan:manage:file'}:${action}`) && (action !== 'delete' || String(file.userId) !== String(user.id) || quota.value?.canDelete !== false)
+const headline = computed(() => fastUpload.value ? '当前通过亚太上传域名传输；上传完成后可前往主站查看文件。'
+  : uploadOnly.value ? '选择文件并设置交付方式，上传进度和检测结果会集中显示在这里。'
+  : management.value ? '查看并维护全站权限范围内的文件。'
+  : trash.value ? '误删的文件可以恢复，彻底删除后无法找回。'
+  : quota.value ? `已用 ${formatFileSize(quota.value.usedBytes)} / ${quota.value.storageBytes === 0 ? '不限' : formatFileSize(quota.value.storageBytes)}` : '')
+const emptyText = computed(() => error.value ? '加载失败，请重试' : trash.value ? '回收站是空的' : filters.keyword || filters.status ? '没有找到匹配的文件' : '还没有文件，上传一个试试')
+const statusTabs = computed(() => [
+  { value: '', label: '全部', title: '全部状态' }, { value: 'passed', label: '已通过', title: '已通过' }, { value: 'detecting', label: '检测中', title: '检测中' },
+  { value: 'queued', label: '审核中', title: '审核中（全部未结案）' }, { value: 'retry_wait', label: '检测异常', title: '检测异常' }, { value: 'blocked', label: '未通过', title: '未通过' },
+  ...(management.value ? [{ value: 'trash', label: '回收站', title: '回收站' }] : []),
+])
+function pickStatus(value: string) { if (filters.status === value) return; filters.status = value; statusChanged() }
+// 显示方式只记在本机，读写失败时按列表显示。
+const savedView = () => { try { return localStorage.getItem('rustpan.files.view') === 'grid' ? 'grid' : 'list' } catch { return 'list' } }
+const view = ref<'list' | 'grid'>(savedView())
+function setView(value: 'list' | 'grid') { if (view.value === value) return; clearSelected(); view.value = value; try { localStorage.setItem('rustpan.files.view', value) } catch { /* 仅影响下次打开时的默认显示。 */ } }
+const selecting = ref(false)
+function clearSelected() { selected.value = []; table.value?.clearSelection() }
+function toggleSelecting() { selecting.value = !selecting.value; if (!selecting.value) clearSelected() }
+const fileNote = (file: PanFile) => [myFiles.value ? visibilityLabel(file.visibility) : '', myFiles.value && file.passwordRequired ? '需提取码' : '', file.storageProfile?.speedClass === 'high_speed' ? '高速文件' : '普通文件'].filter(Boolean).join(' · ')
+/** 表格里已露出下载和主要操作，菜单只放其余项。 */
+function rowItems(file: PanFile): RowMenuItem[] {
+  const edit = allowed('edit', file), review = management.value && canReview.value
+  return [
+    ...(edit && review ? [{ key: 'link', label: '外链设置', icon: iLink }] : []),
+    ...(edit ? [{ key: 'rename', label: '重命名', icon: iRename }] : []),
+    ...(review ? [{ key: 'approve', label: file.securityStatus === 'blocked' ? '解封 / 人工通过' : '人工通过', icon: iCheck, divided: edit }, { key: 'rescan', label: '重新检测', icon: iRefresh }, { key: 'block', label: '封禁', icon: iLock, danger: true }] : []),
+    ...(allowed('delete', file) ? [{ key: 'trash', label: '删除', icon: iTrash, danger: true, divided: edit || review }] : []),
+  ]
+}
+/** 卡片和手机列表没有单独按钮，全部操作都在菜单里。 */
+function menuItems(file: PanFile): RowMenuItem[] {
+  if (trash.value) return allowed('delete', file) ? [{ key: 'restore', label: '恢复', icon: iRestore }, { key: 'purge', label: '彻底删除', icon: iTrash, danger: true, divided: true }] : []
+  const rest = rowItems(file)
+  return [
+    ...(management.value && canReview.value ? [{ key: 'detail', label: '详情/预览', icon: iEye }] : []),
+    ...(allowed('download', file) ? [{ key: 'download', label: mayDownload(file) ? '下载' : '检测通过后可下载', icon: iDownload, disabled: !mayDownload(file) || downloading.value.has(file.fileId) }] : []),
+    ...(allowed('edit', file) && !rest.some(item => item.key === 'link') ? [{ key: 'link', label: '外链设置', icon: iLink }] : []),
+    ...rest,
+  ]
+}
+function rowCommand(file: PanFile, key: string) {
+  if (key === 'detail') openFileDetail(file)
+  else if (key === 'download') void download(file)
+  else if (key === 'link') openLink(file)
+  else if (key === 'rename') openRename(file)
+  else if (key === 'trash' || key === 'restore' || key === 'purge') void mutate(key, [file.fileId])
+  else reviewCommand(file, key)
+}
 let loadVersion = 0
 let alive = true
 
@@ -267,7 +345,6 @@ async function load() {
 function search() { page.value = 1; void load() }
 function statusChanged() { if (filters.status !== 'queued' && ['queue_next', 'queue_last'].includes(filters.sort)) filters.sort = 'latest'; search() }
 function sortChanged() { if (['queue_next', 'queue_last'].includes(filters.sort)) filters.status = 'queued'; search() }
-function reset() { filters.keyword = ''; filters.status = ''; filters.sort = 'latest'; search() }
 function selectionChanged(rows: PanFile[]) { selected.value = rows.map(file => file.fileId) }
 function toggleSelected(id: string, value: boolean) { selected.value = value ? [...new Set([...selected.value, id])] : selected.value.filter(selectedId => selectedId !== id) }
 
@@ -472,128 +549,159 @@ async function openRegularUpload() {
 }
 let activeUploads = 0
 async function pump() { while(alive&&activeUploads<2){const item=queue.value.find(candidate=>candidate.state==='queued');if(!item)return;activeUploads++;void upload(item).finally(()=>{activeUploads--;void pump()})} }
-watch(() => route.fullPath, () => { filters.keyword = ''; filters.status = ''; filters.sort = 'latest'; page.value = 1; pageSize.value = management.value ? 5 : 10; void load() })
-onMounted(async () => { document.addEventListener('paste', pasteFiles); const config = await transferConfig(); fastAvailable.value = !!config.uploadBaseUrl && config.uploadBaseUrl !== location.origin; await load(); if (route.query.upload === '1') { await nextTick(); dropArea.value?.focus() } })
+// 首页等入口会带上文件名，直接定位到那个文件。
+const queryKeyword = () => String(route.query.keyword || '').slice(0, 180)
+watch(() => route.fullPath, () => { filters.keyword = queryKeyword(); filters.status = ''; filters.sort = 'latest'; selecting.value = false; page.value = 1; pageSize.value = management.value ? 5 : 10; void load() })
+onMounted(async () => { document.addEventListener('paste', pasteFiles); const config = await transferConfig(); fastAvailable.value = !!config.uploadBaseUrl && config.uploadBaseUrl !== location.origin; filters.keyword = queryKeyword(); await load(); if (route.query.upload === '1') { await nextTick(); dropArea.value?.focus() } })
 onBeforeUnmount(() => { document.removeEventListener('paste', pasteFiles); alive = false; loadVersion++; for (const item of queue.value) if (['uploading', 'completing'].includes(item.state)) pause(item) })
 </script>
 
 <style scoped lang="scss">
-.files-page { color: var(--el-text-color-primary); }
+.files-page { color: var(--wy-text); }
 .page-heading, .card-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.page-heading { margin-bottom: 20px; }
-h1 { margin: 0 0 8px; font-size: 23px; font-weight: 600; }
-.page-heading p { margin: 0; font-size: 14px; color: var(--el-text-color-secondary); line-height: 1.6; }
 .heading-actions { display: flex; gap: 8px; flex-shrink: 0; }
 .heading-actions .el-button { margin-left: 0; }
-.secondary, .queue-hint { font-size: 13px; color: var(--el-text-color-secondary); }
-.notice { margin-bottom: 16px; }
-.quota-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 16px; margin-bottom: 18px; border: 1px solid var(--el-border-color-lighter); border-radius: 4px; background: var(--el-bg-color); font-size: 13px; color: var(--el-text-color-secondary); }
-.quota-strip strong { color: var(--el-text-color-primary); margin-right: 12px; }
-.quota-strip .el-progress { width: 150px; }
-.upload-zone { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 22px; margin-bottom: 18px; border: 1px dashed var(--el-color-primary-light-5); border-radius: 12px; background: var(--el-color-primary-light-9); }
-.upload-zone:focus { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
-.upload-zone > .el-icon { color: var(--el-color-primary); font-size: 35px; }
-.upload-zone strong { font-size: 14px; font-weight: 500; }
-.upload-zone p { margin: 7px 0 0; color: var(--el-text-color-secondary); font-size: 12px; }
-.upload-buttons { margin-left: auto; display: flex; gap: 8px; }
+.secondary, .queue-hint { font-size: 13px; font-weight: 400; color: var(--wy-muted); }
+.notice { margin-bottom: 14px; }
+.files-card, .upload-zone, .upload-settings { border-radius: var(--wy-r-lg); background: var(--wy-surface); box-shadow: var(--wy-shadow); }
+
+/* ---- 上传 ---- */
+.upload-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: var(--wy-gap); margin-bottom: var(--wy-gap); }
+.upload-zone { position: relative; display: flex; min-height: 330px; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; text-align: center; outline: none; }
+.upload-zone::before { content: ''; position: absolute; inset: 14px; border: 1.5px dashed var(--wy-border); border-radius: 12px; pointer-events: none; transition: border-color .15s; }
+.upload-zone:is(:hover, :focus-visible)::before { border-color: var(--el-color-primary); }
+.upload-zone .kind-tile { --tile: 60px; margin-bottom: 16px; }
+.upload-zone strong { font-size: 17px; font-weight: 600; }
+.upload-zone p { margin: 6px 0 0; color: var(--wy-muted); font-size: 13.5px; line-height: 1.6; }
+.upload-buttons { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
 .upload-buttons .el-button { margin-left: 0; }
-.delivery-preset { grid-column: 1 / -1; width: 100%; display: grid; grid-template-columns: 180px minmax(220px, 340px) 1fr; gap: 10px; align-items: center; padding-top: 14px; border-top: 1px solid var(--el-border-color-lighter); }
-.delivery-preset > span { font-size: 12px; color: var(--el-text-color-secondary); }
+.upload-settings { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; }
+.upload-settings h2, .card-heading h2 { margin: 0; }
+.setting-field { display: grid; gap: 6px; }
+.setting-field > span { color: var(--wy-muted); font-size: 13px; }
+.setting-field > b { font-size: 13.5px; font-weight: 500; line-height: 1.6; }
+.setting-field .el-checkbox { height: 24px; }
+.setting-note { margin: 0; color: var(--wy-muted); font-size: 12.5px; line-height: 1.65; }
+.quota-block { display: grid; gap: 8px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--wy-line); font-size: 13px; }
+.quota-block > div:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.quota-block b { font-weight: 600; }
+.quota-block p { margin: 0; color: var(--wy-muted); font-size: 12.5px; line-height: 1.5; }
 .hidden-input { display: none; }
-.upload-card { margin-bottom: 18px; }
-.queue-hint { margin-top: 0; line-height: 1.6; }
-.upload-card :deep(.el-card__body) { display: grid; gap: 12px; }
-.upload-task { padding: 14px; border: 1px solid var(--el-border-color-lighter); border-radius: 10px; background: var(--el-bg-color); }
-.task-title { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
-.task-title strong { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-title span { flex-shrink: 0; font-size: 12px; color: var(--el-text-color-secondary); }
-.task-message { margin: 5px 0 0; font-size: 12px; color: var(--el-text-color-secondary); line-height: 1.6; overflow-wrap: anywhere; }
-.task-transfer { margin: 6px 0 0; font-size: 12px; color: var(--el-color-primary); font-variant-numeric: tabular-nums; }
-.task-message.failure { color: var(--el-color-danger); }
-.task-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 7px; }
+.upload-card { margin-bottom: var(--wy-gap); padding-bottom: 6px !important; }
+.queue-hint { margin: 2px 0 4px; line-height: 1.6; }
+.upload-task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 14px 0; border-top: 1px solid var(--wy-line); }
+.task-main { min-width: 0; }
+.task-title { display: flex; justify-content: space-between; gap: 12px; line-height: 22px; }
+.task-title strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.task-title span { flex-shrink: 0; color: var(--wy-regular); font-size: 13px; font-variant-numeric: tabular-nums; }
+.task-main .el-progress { margin: 5px 0 3px; }
+.task-transfer, .task-message { margin: 2px 0 0; color: var(--wy-muted); font-size: 12.5px; line-height: 1.6; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.task-message.failure { color: var(--wy-danger-ink); }
+.task-actions { display: flex; gap: 12px; }
 .task-actions .el-button { margin-left: 0; }
-.delivery-result { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border: 1px solid var(--el-border-color-lighter); background: var(--el-fill-color-lighter); border-radius: 9px; font-size: 12px; }
-.delivery-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--el-text-color-secondary); }
-.delivery-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-top: 10px; border-top: 1px solid var(--el-border-color-lighter); }
-.delivery-actions a, .delivery-actions button { min-height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 5px 8px; border: 1px solid var(--el-border-color); border-radius: 7px; background: var(--el-bg-color); color: var(--el-color-primary); font: inherit; text-decoration: none; cursor: pointer; }
-.delivery-actions a:hover, .delivery-actions button:hover { border-color: var(--el-color-primary-light-5); background: var(--el-color-primary-light-9); }
-.search-form { padding-top: 3px; }
-.search-form :deep(.el-input), .search-form :deep(.el-select) { width: 220px; }
-.access-summary { margin: 4px 0 0 24px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
-.file-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
-.batch-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.batch-buttons .el-button { margin-left: 0; }
-.mobile-select-all { display: none; }
-.file-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.file-name-button { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.file-name-button:hover { color: var(--el-color-primary); }
-.file-name .el-icon, .mobile-name .el-icon { color: var(--el-color-primary); font-size: 20px; flex-shrink: 0; }
-.file-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-.row-actions .el-button { margin-left: 0; }
-.queue-inline { margin-left: 8px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.35; }
-.file-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 20px; }
-.file-pagination .el-select { width: 116px; flex-shrink: 0; }
+.delivery-result { display: grid; grid-column: 2 / -1; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--wy-soft); font-size: 13px; }
+.delivery-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--wy-muted); }
+.delivery-heading .el-checkbox { height: 24px; }
+.delivery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.delivery-actions a, .delivery-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--wy-border); border-radius: 9px; background: var(--wy-surface); color: var(--wy-text); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+.delivery-actions a:hover, .delivery-actions button:hover { background: var(--wy-soft-strong); }
+.delivery-actions .wy-icon { font-size: 16px; }
+
+/* ---- 文件列表：筛选、批量操作、列表、分页同在一张卡 ---- */
+.files-card { padding: 14px 16px; }
+.upload-card.files-card { padding: 16px 20px; }
+.files-tools, .batch-bar { display: flex; align-items: center; gap: 10px; min-height: 38px; margin-bottom: 12px; }
+.files-search { flex: 1 1 200px; max-width: 300px; }
+.files-search .wy-icon { font-size: 18px; }
+.files-sort { flex: 0 0 158px; }
+.tools-end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.tools-end .el-button { margin: 0; }
+.view-switch > button { min-width: 34px; padding: 0 8px; }
+.mobile-only, .mobile-total { display: none; }
+.batch-bar { padding: 0 6px; border-radius: 11px; background: var(--wy-soft); }
+.batch-bar > strong { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.batch-buttons { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.batch-buttons :deep(.el-button) { height: 30px !important; margin-left: 0; padding: 5px 12px !important; border-radius: 8px; font-size: 13px; }
+.file-name { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.file-name:focus-visible, .mobile-name:focus-visible, .grid-open:focus-visible { border-radius: 8px; outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+.file-name-copy { display: grid; min-width: 0; line-height: 20px; }
+.file-name-copy strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.file-name:hover strong, .mobile-name:hover { color: var(--wy-accent-ink); }
+.file-name-copy small { overflow: hidden; color: var(--wy-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cell-muted { color: var(--wy-muted); font-size: 13px; white-space: nowrap; }
+.row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.row-actions .el-button { margin: 0 0 0 10px; }
+.queue-inline { margin-left: 8px; color: var(--wy-muted); font-size: 12px; line-height: 1.35; }
+.desktop-origin { display: grid; min-width: 0; font-size: 13.5px; line-height: 20px; }
+.desktop-origin > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desktop-origin small { color: var(--wy-muted); font-size: 12px; line-height: 17px; }
+.files-page :deep(.desktop-table .el-table__cell) { padding: 9px 0; }
+.files-page :deep(.desktop-table .el-table__header .el-table__cell) { padding: 0; }
 .failure-detail { margin: 5px 0; overflow-wrap: anywhere; }
+.file-pagination { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 0 4px; }
+.file-pagination > .secondary { margin-right: auto; }
+.file-pagination .el-select { width: 108px; flex-shrink: 0; }
+.file-pagination :deep(.el-select__wrapper) { min-height: 32px; }
+
+/* 卡片视图 */
+.file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 12px; min-height: 180px; }
+.file-grid > .el-empty { grid-column: 1 / -1; }
+.file-grid article { position: relative; display: flex; min-width: 0; flex-direction: column; align-items: center; padding: 8px 10px 14px; border: 1px solid var(--wy-line); border-radius: 14px; transition: background .15s, border-color .15s; }
+.file-grid article:hover { background: var(--wy-soft); }
+.file-grid article.is-picked { border-color: var(--el-color-primary); background: var(--wy-accent-soft); }
+.grid-top { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 34px; }
+.grid-top > :last-child { margin-left: auto; }
+.grid-top .el-checkbox { padding-left: 4px; }
+.grid-open { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: center; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.grid-open strong { display: -webkit-box; width: 100%; height: 40px; margin: 12px 0 2px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13.5px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.grid-open small { margin-bottom: 10px; color: var(--wy-muted); font-size: 12px; line-height: 18px; }
 .mobile-files { display: none; }
-.files-page.is-management { padding-top: 12px; padding-bottom: 14px; }
-.is-management .page-heading { margin-bottom: 10px; }
-.is-management .page-heading h1 { margin-bottom: 3px; font-size: 21px; }
-.is-management .page-heading p { font-size: 12px; line-height: 1.4; }
-.is-management .search-form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0 10px; padding-top: 0; margin-bottom: 0; }
-.is-management .search-form :deep(.el-form-item) { margin: 0 0 8px; }
-.is-management .search-form :deep(.el-form-item__label) { padding-right: 7px; font-size: 13px; }
-.is-management .search-form :deep(.el-input), .is-management .search-form :deep(.el-select) { width: 205px; }
-.is-management .file-toolbar { gap: 8px; margin-bottom: 7px; }
-.is-management .batch-buttons { gap: 6px; }
-.is-management :deep(.desktop-table .el-table__cell) { padding: 5px 0; }
-.is-management :deep(.desktop-table .cell) { line-height: 1.35; }
-.is-management .file-name { gap: 7px; }
-.is-management .file-name .el-icon { font-size: 18px; }
-.is-management .row-actions { flex-wrap: nowrap; gap: 7px; }
-.is-management .file-pagination { margin-top: 12px; }
-:global(html.dark .files-page .upload-zone) { background: var(--el-fill-color-light); border-color: var(--el-color-primary); }
-@media (max-width: 767px) {
-  .page-heading { align-items: flex-start; }
-  h1 { font-size: 21px; }
-  .page-heading .el-button { flex-shrink: 0; }
-  .quota-strip { gap: 10px; padding: 12px; }
-  .quota-strip .el-progress { width: 100%; }
-  .upload-zone { grid-template-columns: 1fr; padding: 16px; gap: 12px; }
-  .upload-zone > .el-icon { display: none; }
-  .upload-buttons { flex-wrap: wrap; margin-left: 0; width: 100%; margin-top: 2px; }
-  .upload-buttons .el-button { flex: 1 0 auto; }
-  .delivery-preset { grid-column: 1; grid-template-columns: 1fr; padding-top: 12px; }
-  .search-form :deep(.el-form-item) { margin-right: 0; width: 100%; }
-  .search-form :deep(.el-form-item__content) { flex: 1; min-width: 0; }
-  .search-form :deep(.el-input), .search-form :deep(.el-select) { width: 100%; }
-  .is-management .search-form :deep(.el-input), .is-management .search-form :deep(.el-select) { width: 100%; }
-  .desktop-table { display: none; }
-  .mobile-select-all { display: inline-flex; }
-  .mobile-files { display: grid; gap: 8px; width:100%; min-width:0; overflow:visible; }
-  .mobile-file { box-sizing:border-box; width:100%; min-width:0; max-width:100%; overflow:hidden; padding:12px; border:1px solid var(--rp-border); border-radius:12px; background:var(--rp-surface); box-shadow:0 4px 14px rgba(23,35,61,.035); }
-  .mobile-name { display: flex; gap: 9px; align-items: center; }
-  .mobile-name strong { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
-  .mobile-name button { min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 500; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-  .mobile-name .el-checkbox { height: 24px; margin-right: 0; }
-  .mobile-meta, .mobile-status { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 5px 10px; align-items: center; margin: 8px 0 0 29px; font-size: 12px; color: var(--el-text-color-secondary); }
-  .mobile-meta span + span::before { content: '·'; margin-right: 12px; color: var(--el-text-color-placeholder); }
-  .mobile-security { box-sizing:border-box; width:calc(100% - 29px); min-width:0; margin:8px 0 0 29px; padding:7px 9px; border-radius:8px; background:var(--el-fill-color-lighter); }
-  .mobile-security :deep(.compact-description) { display:-webkit-box; flex-basis:100%; width:100%; overflow:hidden; white-space:normal; overflow-wrap:anywhere; -webkit-box-orient:vertical; -webkit-line-clamp:3; font-size:12px!important; font-weight:400; line-height:1.55; }
-  .mobile-security :deep(.el-button) { margin-left: auto; }
-  .mobile-file .row-actions { min-width:0; margin:9px 0 0 29px; padding-top:8px; border-top:1px solid var(--rp-border-soft); gap:4px 14px; flex-wrap:wrap; }
-  .is-management .mobile-file .row-actions { flex-wrap: wrap; }
-  .file-pagination { justify-content: space-between; gap: 4px; flex-wrap: wrap; }
-  .file-pagination .el-select { width: 106px; }
-  .file-pagination :deep(.el-pagination) { padding: 2px 0; }
-  .file-pagination :deep(.number), .file-pagination :deep(.btn-prev), .file-pagination :deep(.btn-next) { min-width: 27px; margin: 0 2px; }
-  .task-title { flex-direction: column; gap: 5px; }
-  .card-heading { align-items: flex-start; }
-  .card-heading > div { display: flex; flex-direction: column; align-items: flex-end; }
-  .delivery-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .files-page:not(.is-management) .upload-zone { min-height: 330px; align-content: center; }
+
+@media (max-width: 1380px) {
+  .files-tools { flex-wrap: wrap; }
+  .files-status { order: 3; }
+  .files-search { max-width: none; }
+  .tools-end { order: 2; }
+  .files-status + .tools-end { margin-left: 0; }
 }
-.storage-tags,.upload-origin{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:8px 0 0 29px;font-size:11px;line-height:1.55;color:var(--el-text-color-secondary)}
-.upload-origin span+span::before{content:'·';margin-right:9px;color:var(--el-text-color-placeholder)}
-.desktop-storage,.desktop-origin{display:grid;gap:4px;min-width:0}.desktop-storage>span{display:flex;gap:5px;flex-wrap:wrap}.desktop-storage small,.desktop-origin small{color:var(--el-text-color-secondary);line-height:1.45;overflow-wrap:anywhere}
+@media (max-width: 1100px) { .upload-layout { grid-template-columns: minmax(0, 1fr); } .upload-zone { min-height: 270px; } }
+@media (min-width: 768px) { .has-selection > .files-tools { display: none; } }
+@media (max-width: 767px) {
+  .wide-text { display: none; }
+  .upload-zone { min-height: 0; padding: 38px 24px 34px; }
+  .upload-zone::before { inset: 10px; border-radius: 10px; }
+  .upload-zone strong { font-size: 16px; }
+  .files-card, .upload-zone, .upload-settings { border-radius: 16px; }
+  .files-card { padding: 12px 14px 14px; }
+  .upload-card.files-card { padding: 14px; }
+  .files-tools { gap: 8px; margin-bottom: 4px; }
+  .files-search { flex: 1 1 0; min-width: 0; }
+  .files-sort { flex: 0 0 116px; }
+  .files-status { width: 100%; }
+  .tools-end { order: 4; width: 100%; }
+  .mobile-total { display: block; margin-right: auto; color: var(--wy-muted); font-size: 13px; }
+  .file-pagination > .secondary { display: none; }
+  .view-switch { display: none; }
+  .mobile-only { display: inline-flex; height: 32px !important; padding: 5px 12px !important; }
+  .desktop-table, .file-grid { display: none; }
+  .mobile-files { display: block; min-height: 120px; }
+  .mobile-file { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--wy-line); }
+  .mobile-file:last-child { border-bottom: 0; }
+  .mobile-file > .el-checkbox { height: 44px; margin: 0; }
+  .mobile-file > :deep(.el-dropdown) { margin: 5px -8px 0 -4px; }
+  .mobile-main { flex: 1; min-width: 0; }
+  .mobile-name { display: -webkit-box; width: 100%; padding: 0; overflow: hidden; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; line-height: 21px; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; cursor: pointer; }
+  .mobile-main > p { margin: 1px 0 0; color: var(--wy-muted); font-size: 12.5px; line-height: 19px; overflow-wrap: anywhere; }
+  .mobile-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 7px; }
+  .mobile-status .queue-inline { margin: 0; }
+  .mobile-note { color: var(--wy-muted); font-size: 12px; }
+  .batch-bar { position: fixed; z-index: 91; right: 10px; bottom: calc(var(--wy-tabbar, 0px) + env(safe-area-inset-bottom) + 10px); left: 10px; margin: 0; padding: 8px 10px 8px 6px; border-radius: 14px; background: var(--wy-surface); box-shadow: var(--wy-shadow-pop); }
+  .batch-buttons { overflow-x: auto; scrollbar-width: none; }
+  .has-selection { margin-bottom: 64px; }
+  .file-pagination { flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 0 0; border-top: 1px solid var(--wy-line); margin-top: 0; }
+  .file-pagination :deep(.el-pagination) { width: 100%; justify-content: center; }
+  .upload-task { grid-template-columns: auto minmax(0, 1fr); }
+  .task-actions { grid-column: 2; }
+  .card-heading { flex-wrap: wrap; gap: 4px 12px; }
+}
 </style>

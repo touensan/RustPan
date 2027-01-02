@@ -24,6 +24,7 @@
           </el-form-item>
         </el-form>
 
+        <section class="list-card">
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
             <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['system:user:add']">新增</el-button>
@@ -87,6 +88,7 @@
           </el-table-column>
         </el-table>
         <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
+        </section>
       </div>
     </div>
     <!-- 添加或修改用户配置对话框 -->
@@ -463,7 +465,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 @media (max-width: 767px) {
-  .content-inner { padding: 12px !important; }
   :deep(.el-form--inline .el-form-item) { width: 100% !important; margin-right: 0; }
   :deep(.el-form--inline .el-form-item__content) { min-width: 0; }
   :deep(.el-form--inline .el-input), :deep(.el-form--inline .el-select), :deep(.el-form--inline .el-date-editor) { width: 100% !important; }

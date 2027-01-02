@@ -2,13 +2,13 @@
   <el-card v-if="member || policy || tasks.length" shadow="never" class="guest-card" @dragover.prevent @drop.prevent="drop">
     <template #header><div class="section-heading"><h2>{{ member ? (fastHost ? '账号高速上传' : '账号上传') : policy?.anonymousEnabled ? (fastHost ? '游客高速上传' : '游客上传') : '游客文件管理' }}</h2><a v-if="member" :href="`${accountBase}/admin/pan/files`">进入我的文件</a><a v-else :href="`${accountBase}/admin/login`">登录后上传</a></div></template>
     <el-alert v-if="policyError" :title="policyError" type="warning" :closable="false" />
-    <template v-if="member || policy?.anonymousEnabled"><p class="secondary">{{ member ? (memberPaid ? '文件归当前付费账号管理' : '文件归当前登录账号管理，并计入个人使用额度') : '无需登录、不设个人额度；文件不归属账号，请分别保存撤回凭证' }}，单文件最大 {{ maxFileBytes > 0 ? sizeText(maxFileBytes) : '不限制' }}；支持断点续传和并行分片。文件保存后即可按访问权限使用，后台检测发现明确违规时会限制访问。</p><div class="guest-upload-zone"><div><el-icon><UploadFilled /></el-icon><span>拖入、粘贴文件或选择上传</span></div><div class="guest-upload-buttons"><el-button type="primary" @click="fileInput?.click()">选择文件</el-button><el-button @click="folderInput?.click()">选择文件夹</el-button></div><div class="guest-preset"><el-select v-if="memberPaid" v-model="preset.visibility" aria-label="付费账号文件可见性"><el-option label="仅自己可见" value="private" /><el-option label="仅链接访问" value="hidden" /><el-option label="公开展示" value="public" /></el-select><strong v-else>免费存储：审核通过后固定公开展示</strong><el-input v-model="preset.extractionCode" name="guest-upload-access-code" type="password" show-password maxlength="32" placeholder="提取码（可选，4–32字符）" aria-label="文件提取码" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other" :readonly="!codeInputActive" @focus="codeInputActive = true" /><span>设置会在加入队列时固定；登录文件归入当前账号，游客凭证中不保存明文提取码。</span></div></div></template>
+    <template v-if="member || policy?.anonymousEnabled"><p class="secondary">{{ member ? (memberPaid ? '文件归当前付费账号管理' : '文件归当前登录账号管理，并计入个人使用额度') : '无需登录、不设个人额度；文件不归属账号，请分别保存撤回凭证' }}，单文件最大 {{ maxFileBytes > 0 ? sizeText(maxFileBytes) : '不限制' }}；支持断点续传和并行分片。文件保存后即可按访问权限使用，后台检测发现明确违规时会限制访问。</p><div class="guest-upload-zone"><span class="kind-tile"><WyIcon :d="iUpload" /></span><strong>拖入、粘贴文件或选择上传</strong><div class="guest-upload-buttons"><el-button type="primary" @click="fileInput?.click()"><WyIcon :d="iPlus" /><span>选择文件</span></el-button><el-button @click="folderInput?.click()"><WyIcon :d="iFolder" /><span>选择文件夹</span></el-button></div></div><div class="guest-preset"><el-select v-if="memberPaid" v-model="preset.visibility" aria-label="付费账号文件可见性"><el-option label="仅自己可见" value="private" /><el-option label="仅链接访问" value="hidden" /><el-option label="公开展示" value="public" /></el-select><strong v-else class="preset-fixed">免费存储：审核通过后固定公开展示</strong><el-input v-model="preset.extractionCode" name="guest-upload-access-code" type="password" show-password maxlength="32" placeholder="提取码（可选，4–32字符）" aria-label="文件提取码" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other" :readonly="!codeInputActive" @focus="codeInputActive = true" /><span>设置会在加入队列时固定；登录文件归入当前账号，游客凭证中不保存明文提取码。</span></div></template>
     <p v-if="!member && policy && !policy.anonymousEnabled" class="secondary">请先登录账号，再选择文件或拖入文件。</p>
     <p v-if="!member && policy?.anonymousEnabled" class="secondary">游客撤回凭证只保留在当前标签页。关闭前请保存凭证文件，并妥善保管。</p>
     <div class="guest-tools"><el-button v-if="!member" @click="credentialInput?.click()">导入游客凭证</el-button><el-button v-if="tasks.some(task => task.fileId && (task.detailUrl || task.previewUrl || task.downloadUrl))" type="primary" plain @click="copyAvailable">复制全部可用链接</el-button><el-button v-if="tasks.some(task => ['complete', 'cancelled', 'revoked'].includes(task.state))" link @click="clearFinished">清理已结束记录</el-button></div>
     <input ref="fileInput" type="file" multiple hidden @change="selectFiles" /><input ref="folderInput" type="file" multiple webkitdirectory directory hidden @change="selectFiles" /><input ref="resumeInput" type="file" hidden @change="selectedResume" /><input ref="credentialInput" type="file" accept="application/json,.json" hidden @change="importCredential" />
     <article v-for="task in tasks" :key="task.key" class="guest-task" :class="{ 'is-complete': task.state === 'complete' }">
-      <div class="guest-task-title"><strong>{{ task.name }}</strong><span>{{ sizeText(task.size) }} · {{ labels[task.state] }}</span></div>
+      <div class="guest-task-title"><FileTile :name="task.name" :size="42" /><strong>{{ task.name }}</strong><span>{{ sizeText(task.size) }} · {{ labels[task.state] }}</span></div>
       <el-progress v-if="task.state !== 'complete'" :percentage="task.progress" :status="task.state === 'error' ? 'exception' : task.state === 'paused' ? 'warning' : undefined" :stroke-width="6" />
       <p v-if="task.message" class="secondary" :class="{ 'guest-error': task.state === 'error' }">{{ task.message }}</p>
       <section v-if="task.state === 'complete' && task.fileId" class="guest-result"><div class="guest-result-line"><div class="guest-result-copy"><div class="guest-result-status"><el-tag size="small" :type="['normal','approved'].includes(task.securityStatus || '') ? 'success' : task.securityStatus === 'blocked' ? 'danger' : 'info'">{{ task.securitySummary?.displayStatus || deliveryStatus(task.securityStatus) }}</el-tag><span>{{ deliverySummary(task) }}</span></div><small>访问范围：{{ task.visibility === 'public' || task.targetVisibility === 'public' ? '公开展示' : task.visibility === 'private' || task.targetVisibility === 'private' ? '仅当前账号' : '持链接者可访问' }}<template v-if="task.passwordRequired">，需要提取码</template></small></div><div class="guest-result-actions"><a v-if="task.detailUrl" class="result-primary" :href="task.detailUrl" target="_blank" rel="noopener">查看详情</a><el-button v-if="task.previewUrl || task.downloadUrl" type="primary" plain @click="copyLink(task)">复制链接</el-button><el-button v-if="!member && task.uploadToken" plain @click="exportCredential(task)">保存凭证</el-button><el-button link type="danger" @click="revoke(task)">撤回</el-button></div></div><small v-if="!member && task.uploadToken" class="credential-note">撤回凭证请单独保存，它不是分享链接。</small></section>
@@ -23,9 +23,11 @@
   <el-alert v-else-if="policyError" :title="policyError" type="info" :closable="false" class="guest-policy-error"><a :href="`${accountBase}/admin/pan/upload`">前往文件上传</a></el-alert>
 </template>
 <script setup lang="ts">
+import FileTile from '@/components/FileTile.vue'
 import { computed, markRaw, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { UploadFilled } from '@element-plus/icons-vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iFolder, iPlus, iUpload } from '@/icons/line'
 import { PortalError, sizeText } from './api'
 import { cancelGuestSession, finishGuestSession, getGuestPolicy, getGuestSession, newGuestSession, putGuestPart, revokeGuestFile, type GuestSession, type UploadPolicy } from './guest-api'
 import { batchPanFiles, cancelPanUpload, completePanUpload, createPanUpload, getPanQuota, getPanUpload, PanApiError, putPanPart, revokePanUploadFile, type SecurityQueue, type UploadDelivery, type UploadSession } from '@/api/pan'
@@ -117,23 +119,51 @@ onMounted(async () => { document.addEventListener('paste',paste);try{accountBase
 onBeforeUnmount(() => { document.removeEventListener('paste',paste);alive = false; for (const task of tasks.value) if (['uploading','completing'].includes(task.state)) pause(task); persist() })
 </script>
 <style scoped>
-.guest-card, .guest-policy-error { margin-bottom: 16px; }
-.guest-upload-zone { border: 1px dashed var(--el-color-primary); background: var(--el-fill-color-light); padding: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-radius: 4px; }
-.guest-upload-zone > div { display: flex; gap: 12px; align-items: center; font-size: 14px; }
-.guest-upload-zone .el-icon { color: var(--el-color-primary); font-size: 27px; }
-.guest-tools, .guest-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.guest-upload-buttons { display:flex;gap:8px; }
-.guest-preset { width:100%;display:grid!important;grid-template-columns:170px minmax(220px,340px) 1fr;align-items:center; }
-.guest-preset > span { color:var(--el-text-color-secondary);font-size:12px; }
-.guest-result { margin-top:6px;padding:8px 10px;border:1px solid var(--el-border-color-lighter);background:var(--el-fill-color-lighter);border-radius:8px;font-size:12px; }
-.guest-result-line{display:flex;align-items:center;justify-content:space-between;gap:10px}.guest-result-copy{min-width:0;display:grid;gap:4px}.guest-result-status{display:flex;align-items:center;gap:8px;min-width:0}.guest-result-status>.el-tag{flex:0 0 auto}.guest-result-status>span{min-width:0;color:var(--el-text-color-regular);line-height:1.5;overflow-wrap:anywhere}.guest-result small{color:var(--el-text-color-secondary);line-height:1.45}.guest-result-actions{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex:0 0 auto}.guest-result-actions .el-button{margin:0;padding-inline:9px}.result-primary{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:4px 10px;border-radius:6px;background:var(--el-color-primary);color:#fff!important;text-decoration:none}.guest-result .credential-note{display:block;margin-top:5px}
+.guest-card :deep(> .el-card__body > .secondary) { margin: 0 0 14px; }
+.guest-upload-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 270px; padding: 28px 20px; border: 1.5px dashed var(--wy-border); border-radius: 14px; text-align: center; transition: border-color .15s, background .15s; }
+.guest-upload-zone:hover { border-color: var(--el-color-primary); background: var(--wy-soft); }
+.guest-upload-zone strong { font-size: 16px; font-weight: 600; }
+.guest-upload-zone .kind-tile { --tile: 60px; }
+.guest-upload-zone:hover .kind-tile { background: var(--wy-surface); }
+.guest-upload-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.guest-upload-buttons .el-button { min-width: 116px; margin: 0; }
+.guest-preset { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(220px, 1fr); align-items: center; gap: 10px 14px; margin: 16px 0; }
+.guest-preset > span { grid-column: 1 / -1; color: var(--wy-muted); font-size: 13px; line-height: 1.7; }
+.preset-fixed { font-size: 14px; font-weight: 600; }
+.guest-tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.guest-tools .el-button { margin: 0; }
+.guest-task { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--wy-line); }
+.guest-task-title { display: flex; align-items: center; gap: 12px; }
+.guest-task-title strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.guest-task-title > span:last-child { flex-shrink: 0; color: var(--wy-muted); font-size: 13px; }
+.guest-task .el-progress { margin-top: 12px; }
+.guest-task > .secondary { margin: 8px 0 0; }
+.guest-task .guest-error { color: var(--wy-danger-ink); }
+.guest-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
 .guest-actions .el-button { margin: 0; }
-.guest-task { border-top: 1px solid var(--el-border-color-lighter); margin-top: 12px; padding-top: 11px; }
-.guest-task-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
-.guest-task.is-complete .guest-task-title{margin-bottom:3px}
-.guest-task-title strong { overflow-wrap: anywhere; font-size: 14px; }
-.guest-task-title span { font-size: 12px; color: var(--el-text-color-secondary); flex-shrink: 0; }
-.guest-error { color: var(--el-color-danger); }
-@media (max-width: 760px) { .guest-result-line{align-items:flex-start;flex-direction:column}.guest-result-actions{justify-content:flex-start} }
-@media (max-width: 600px) { .guest-task-title { align-items:flex-start;gap:5px;flex-direction:column; } .guest-upload-zone { align-items: center; flex-direction: column; text-align:center; } .guest-upload-buttons{width:100%;justify-content:center}.guest-preset{grid-template-columns:1fr;width:min(100%,360px)}.guest-preset>span{text-align:center}.section-heading { flex-wrap: wrap; } .section-heading a { font-size: 13px; } }
+.guest-result { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--wy-soft); font-size: 13px; }
+.guest-result-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.guest-result-copy { display: grid; gap: 4px; min-width: 0; }
+.guest-result-status { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.guest-result-status > .el-tag { flex: 0 0 auto; }
+.guest-result-status > span:last-child { min-width: 0; color: var(--wy-regular); line-height: 1.6; overflow-wrap: anywhere; }
+.guest-result small { color: var(--wy-muted); font-size: 12px; line-height: 1.6; }
+.guest-result-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.guest-result-actions .el-button { margin: 0; }
+.result-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 16px; border-radius: var(--wy-r-sm); background: var(--wy-ink); color: var(--wy-on-ink); font-size: 14px; font-weight: 500; }
+.result-primary:hover { background: var(--wy-ink-hover); text-decoration: none; }
+.guest-result .credential-note { display: block; margin-top: 8px; }
+@media (max-width: 760px) {
+  .guest-result-line { flex-direction: column; align-items: flex-start; }
+  .guest-result-actions { justify-content: flex-start; }
+}
+@media (max-width: 680px) {
+  .guest-upload-zone { min-height: 220px; padding: 22px 14px; }
+  .guest-upload-buttons { width: 100%; }
+  .guest-upload-buttons .el-button { flex: 1; min-width: 0; }
+  .guest-preset { grid-template-columns: minmax(0, 1fr); }
+  .guest-task-title { flex-wrap: wrap; }
+  .guest-task-title strong { flex-basis: calc(100% - 50px); }
+  .guest-task-title > span:last-child { padding-left: 50px; margin-top: -8px; }
+}
 </style>

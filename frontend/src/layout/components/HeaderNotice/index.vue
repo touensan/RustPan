@@ -25,10 +25,10 @@
 
       <!-- 触发器 -->
       <template #reference>
-        <div class="right-menu-item hover-effect notice-trigger" @mouseenter="onNoticeEnter" @mouseleave="onNoticeLeave">
-          <svg-icon icon-class="bell" />
+        <button class="nav-tool notice-trigger" type="button" aria-label="消息通知" @mouseenter="onNoticeEnter" @mouseleave="onNoticeLeave">
+          <WyIcon :d="navIcons.notice[0]" />
           <span v-if="unreadCount > 0" class="notice-badge">{{ unreadCount }}</span>
-        </div>
+        </button>
       </template>
     </el-popover>
 
@@ -39,6 +39,8 @@
 
 <script setup lang="ts">
 import NoticeDetailView from './DetailView.vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { navIcons } from '@/icons/nav'
 import { listNoticeTop, markNoticeRead, markNoticeReadAll } from '@/api/system/notice'
 import type { SysNotice } from '@/types/api/system/notice'
 
@@ -112,78 +114,86 @@ function markAllRead(): void {
 <style lang="scss" scoped>
 .notice-trigger {
   position: relative;
-  transform: translateX(-6px);
-  .svg-icon { width: 1.2em; height: 1.2em; vertical-align: -0.2em; }
+
   .notice-badge {
     position: absolute;
-    top: 7px;
-    right: -3px;
-    background: #f56c6c;
-    color: #fff;
-    border-radius: 10px;
-    font-size: 10px;
-    height: 16px;
-    line-height: 16px;
-    padding: 0 4px;
+    top: 3px;
+    right: 1px;
     min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 10px;
+    background: #cf362d;
+    color: #fff;
+    font-size: 10px;
+    line-height: 16px;
     text-align: center;
-    white-space: nowrap;
     pointer-events: none;
   }
 }
-.notice-popover { padding: 0 !important; }
-.notice-popover .notice-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  background: #f7f9fb;
-  border-bottom: 1px solid #eee;
-  font-size: 13px;
-  font-weight: 600;
-  color: #333;
-}
-.notice-popover .notice-mark-all {
-  font-size: 12px;
-  color: var(--el-color-primary);
-  font-weight: normal;
-  cursor: pointer;
-}
-.notice-popover .notice-mark-all:hover { color: #2b7cc1; }
-.notice-popover .notice-loading,
-.notice-popover .notice-empty {
-  padding: 24px;
-  text-align: center;
-  color: #bbb;
-  font-size: 12px;
-  line-height: 1.8;
-}
-.notice-popover .notice-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid #f5f5f5;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.notice-popover .notice-item:last-child { border-bottom: none; }
-.notice-popover .notice-item:hover { background: #f7f9fb; }
-.notice-popover .notice-item.is-read .notice-tag,
-.notice-popover .notice-item.is-read .notice-item-title,
-.notice-popover .notice-item.is-read .notice-item-date { opacity: 0.45; filter: grayscale(1); color: #999; }
-.notice-popover .notice-tag { flex-shrink: 0; }
-.notice-popover .notice-item-title {
-  flex: 1;
-  font-size: 12px;
-  color: #333;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.notice-popover .notice-item-date {
-  flex-shrink: 0;
-  font-size: 11px;
-  color: #bbb;
+</style>
+
+<style lang="scss">
+/* 弹层挂在 body 上，不能用 scoped */
+.notice-popover.el-popover {
+  padding: 8px !important;
+
+  .notice-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px 10px;
+  }
+
+  .notice-title {
+    color: var(--wy-text);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .notice-mark-all {
+    color: var(--wy-accent-ink);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .notice-loading,
+  .notice-empty {
+    padding: 28px;
+    color: var(--wy-muted);
+    font-size: 13px;
+    line-height: 1.8;
+    text-align: center;
+  }
+
+  .notice-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px;
+    border-radius: var(--wy-r-sm);
+    cursor: pointer;
+
+    &:hover { background: var(--wy-soft); }
+    &.is-read .notice-item-title { color: var(--wy-muted); font-weight: 400; }
+  }
+
+  .notice-tag { flex-shrink: 0; }
+
+  .notice-item-title {
+    flex: 1;
+    overflow: hidden;
+    color: var(--wy-text);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .notice-item-date {
+    flex-shrink: 0;
+    color: var(--wy-muted);
+    font-size: 12px;
+  }
 }
 </style>

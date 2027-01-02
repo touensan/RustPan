@@ -32,8 +32,10 @@
 
 下载 [rustsite.zip（管理器 3.3.0 或更高版本）](https://github.com/touensan/baiyun-bt-rustsite/releases/latest/download/rustsite.zip)，在宝塔「软件商店 → 第三方应用 → 导入插件」上传。**不要解压**。确认插件名称为「Rust 站点管理」后完成安装。
 
+![在第三方应用导入 rustsite.zip，再点设置](screenshots/guide-import.png)
+
 - 已装 **3.3.0 或兼容新版**，直接进入下一步。
-- 使用更早版本的管理器，请先升级。RustPan 0.1.4 支持从 0.1.3 平滑更新。
+- 使用更早版本的管理器，请先升级。RustPan 0.1.5 支持从 0.1.3 及以上版本平滑更新。
 - 已装 **2.x**，先备份网站、数据库和插件配置，保留旧插件包，再按[管理器说明](https://github.com/touensan/baiyun-bt-rustsite#手动安装)单独升级。
 
 ## 3. 在应用市场找到 RustPan

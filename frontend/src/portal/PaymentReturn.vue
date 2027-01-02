@@ -8,4 +8,7 @@ defineProps<{ site?: PortalSite }>()
 const route = useRoute(), orderId = computed(() => typeof route.query.orderId === 'string' ? route.query.orderId : ''), validId = computed(() => /^[a-zA-Z0-9_-]{1,80}$/.test(orderId.value))
 watch(orderId, () => { document.title = '核对购买结果'; document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, nofollow') }, { immediate: true })
 </script>
-<style scoped>.payment-return{max-width:760px;margin:0 auto}.payment-return h1{font-size:22px;margin:0}@media(max-width:600px){.payment-return :deep(.el-card__body){padding:16px}}</style>
+<style scoped>
+.payment-return { max-width: 760px; margin: 0 auto; }
+.payment-return h1 { font-size: 20px; }
+</style>

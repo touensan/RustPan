@@ -7,9 +7,7 @@
   >
     <template v-for="(item, index) in topMenus">
       <el-menu-item :style="{'--theme': theme}" :index="item.path" :key="index" v-if="index < visibleNumber">
-        <svg-icon
-        v-if="item.meta && item.meta.icon && item.meta.icon !== '#'"
-        :icon-class="item.meta.icon"/>
+        <NavIcon v-if="item.meta && item.meta.icon && item.meta.icon !== '#'" :name="item.meta.icon" :title="item.meta.title" />
         {{ item.meta.title }}
       </el-menu-item>
     </template>
@@ -22,9 +20,7 @@
           :index="item.path"
           :key="index"
           v-if="index >= visibleNumber">
-        <svg-icon
-          v-if="item.meta && item.meta.icon && item.meta.icon !== '#'"
-          :icon-class="item.meta.icon"/>
+        <NavIcon v-if="item.meta && item.meta.icon && item.meta.icon !== '#'" :name="item.meta.icon" :title="item.meta.title" />
         {{ item.meta.title }}
         </el-menu-item>
       </template>
@@ -33,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import NavIcon from '@/components/NavIcon.vue'
 import { constantRoutes } from "@/router"
 import { isHttp } from '@/utils/validate'
 import useAppStore from '@/store/modules/app'
@@ -171,50 +168,13 @@ onMounted(() => {
 </script>
 
 <style lang="scss">
-.topmenu-container.el-menu--horizontal {
-  height: 50px !important;
-  border-bottom: none;
+/* 顶部菜单：与顶栏同底色，选中项是圆角块 */
+.topmenu-container.el-menu--horizontal { --el-menu-bg-color: transparent; align-items: center; gap: 4px; height: auto !important; border-bottom: 0; background: transparent !important; }
+.topmenu-container.el-menu--horizontal > .el-menu-item, .topmenu-container.el-menu--horizontal > .el-sub-menu > .el-sub-menu__title {
+  height: 36px !important; margin: 0 !important; padding: 0 12px !important; border: 0 !important; border-radius: 9px; background: transparent !important; color: var(--wy-regular) !important; line-height: 36px !important;
 }
-
-.topmenu-container.el-menu--horizontal > .el-menu-item {
-  float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #303133 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
-}
-
-.topmenu-container.el-menu--horizontal > .el-menu-item.is-active, .el-menu--horizontal > .el-sub-menu.is-active .el-submenu__title {
-  border-bottom: 2px solid #{'var(--theme)'} !important;
-  color: #303133;
-}
-
-/* sub-menu item */
-.topmenu-container.el-menu--horizontal > .el-sub-menu .el-sub-menu__title {
-  float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #303133 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
-}
-
-/* 背景色隐藏 */
-.topmenu-container.el-menu--horizontal>.el-menu-item:not(.is-disabled):focus, .topmenu-container.el-menu--horizontal>.el-menu-item:not(.is-disabled):hover, .topmenu-container.el-menu--horizontal>.el-submenu .el-submenu__title:hover {
-  background-color: #ffffff;
-}
-
-/* 图标右间距 */
-.topmenu-container .svg-icon {
-  margin-right: 4px;
-}
-
-/* topmenu more arrow */
-.topmenu-container .el-sub-menu .el-sub-menu__icon-arrow {
-  position: static;
-  vertical-align: middle;
-  margin-left: 8px;
-  margin-top: 0px;
-}
+.topmenu-container.el-menu--horizontal > .el-menu-item:hover, .topmenu-container.el-menu--horizontal > .el-sub-menu > .el-sub-menu__title:hover { background: var(--wy-soft-strong) !important; }
+.topmenu-container.el-menu--horizontal > .el-menu-item.is-active, .topmenu-container.el-menu--horizontal > .el-sub-menu.is-active > .el-sub-menu__title { background: var(--wy-soft-strong) !important; color: var(--wy-text) !important; font-weight: 600; }
+.topmenu-container :is(.svg-icon, .wy-nav) { width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; }
+.topmenu-container .el-sub-menu .el-sub-menu__icon-arrow { position: static; margin: 0 0 0 6px; vertical-align: middle; }
 </style>

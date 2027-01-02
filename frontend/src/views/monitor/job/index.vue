@@ -36,6 +36,7 @@
          </el-form-item>
       </el-form>
 
+      <section class="list-card">
       <el-row :gutter="10" class="mb8">
          <el-col :span="1.5">
             <el-button
@@ -137,6 +138,7 @@
          v-model:limit="queryParams.pageSize"
          @pagination="getList"
       />
+      </section>
 
       <!-- 添加或修改定时任务对话框 -->
       <el-dialog :title="title" v-model="open" width="min(820px, 94vw)" append-to-body>

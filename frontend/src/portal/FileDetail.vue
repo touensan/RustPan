@@ -1,7 +1,7 @@
 <template>
   <section class="detail-page" v-loading="loading">
     <router-link class="back-link" :to="{ path: '/', query: route.query }"
-      ><el-icon><ArrowLeft /></el-icon>返回公开文件列表</router-link
+      ><WyIcon :d="iLeft" />返回公开文件列表</router-link
     >
     <el-card v-if="error && !file && !cleaned" shadow="never" class="unavailable-card"
       ><el-result :icon="errorStatus === 423 ? 'warning' : 'info'" :title="unavailableTitle" :sub-title="error"
@@ -20,23 +20,11 @@
       <div class="detail-layout">
         <main class="detail-primary">
           <el-card shadow="never" class="preview-card preview-primary">
-            <template #header
-              ><div class="preview-heading">
-                <el-icon class="detail-icon"><Document /></el-icon>
-                <div>
-                  <h1>{{ file.name }}</h1>
-                  <p>
-                    {{ sizeText(file.size) }} ·
-                    {{ file.extension.toUpperCase() || '文件' }} · {{ file.storageProfile?.speedClass === 'high_speed' ? '高速文件' : '普通文件' }}
-                  </p>
-                </div>
-              </div></template
-            >
             <el-alert v-if="error" :title="error" type="warning" :closable="false" class="portal-notice" />
             <el-alert v-if="previewError" :title="previewError" type="warning" :closable="false" class="preview-error-note"><el-button link type="primary" @click="preview">重新加载</el-button></el-alert>
             <PanPurchase v-if="file.priceCents > 0 && !contentRestricted" kind="file" :ref-id="file.fileId" @access="paidAccess" />
             <section v-if="contentRestricted" class="restricted-preview" :class="[`restricted-${moderationStatus}`, { 'moderation-active': moderationActive }]" aria-live="polite">
-              <el-icon><Loading v-if="moderationActive" /><Document v-else /></el-icon>
+              <el-icon v-if="moderationActive"><Loading /></el-icon><span v-else class="kind-tile"><WyIcon :d="iShield" /></span>
               <div>
                 <strong>{{ restrictionTitle }}</strong>
                 <p>{{ restrictionDescription }}</p>
@@ -70,14 +58,13 @@
                   <audio v-else-if="previewKind === 'audio'" ref="mediaElement" :src="mediaUrl" controls preload="metadata" @loadedmetadata="mediaReady" @error="mediaFailed" />
                 </div>
                 <div v-else-if="previewKind === 'office'" class="preview-placeholder">
-                  <el-icon><Document /></el-icon><strong>Office 文档在线预览</strong><span>预览时会由 Microsoft 通过受控临时地址读取文件。</span><el-button type="primary" :icon="View" @click="preview">打开在线预览</el-button>
+                  <span class="kind-tile"><WyIcon :d="iText" /></span><strong>Office 文档在线预览</strong><span>预览时会由 Microsoft 通过受控临时地址读取文件。</span><el-button type="primary" @click="preview">打开在线预览</el-button>
                 </div>
                 <div v-else-if="!previewKind" class="preview-placeholder">
-                  <el-icon><Document /></el-icon><strong>此格式暂不支持在线预览</strong><span>请下载后使用对应应用打开。</span>
+                  <span class="kind-tile"><WyIcon :d="iFile" /></span><strong>此格式暂不支持在线预览</strong><span>请下载后使用对应应用打开。</span>
                 </div>
               </div>
             </template>
-            <div v-if="!needsCode" class="detail-actions"><el-button type="primary" :icon="Download" :loading="downloading" :disabled="contentRestricted || (file.priceCents > 0 && !paidAllowed)" @click="download">下载文件</el-button><el-button v-if="previewKind && previewKind !== 'office'" :icon="View" :loading="previewLoading" :disabled="contentRestricted || (file.priceCents > 0 && !paidAllowed)" @click="preview">重新加载预览</el-button><el-tag v-if="file.passwordRequired && !contentRestricted" type="success" effect="plain">提取码已验证</el-tag></div>
           </el-card>
           <el-card shadow="never" class="links-card"
             ><template #header
@@ -107,78 +94,30 @@
                   </div>
                 </div></el-tab-pane
               >
-              <el-tab-pane label="文件详情" name="details"
-                ><dl class="tab-file-info">
-                  <div>
-                    <dt>文件类型</dt>
-                    <dd>{{ file.extension.toUpperCase() || '文件' }}</dd>
-                  </div>
-                  <div>
-                    <dt>文件大小</dt>
-                    <dd>{{ sizeText(file.size) }}</dd>
-                  </div>
-                  <div>
-                    <dt>上传时间</dt>
-                    <dd class="structured-time">
-                      <span>{{ dateText(file.createdAt) }}</span
-                      ><small>UTC+8</small>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>访问范围</dt>
-                    <dd>
-                      {{ file.visibility === 'public' ? '公开展示' : file.visibility === 'hidden' ? '仅链接访问' : '受限访问' }}
-                    </dd>
-                  </div>
-                </dl></el-tab-pane
-              >
             </el-tabs>
           </el-card>
         </main>
         <aside class="detail-aside">
+          <el-card shadow="never" class="file-head-card">
+            <div class="file-head">
+              <FileTile :name="file.name" :size="52" />
+              <div>
+                <h1>{{ file.name }}</h1>
+                <p>{{ sizeText(file.size) }} · {{ file.extension.toUpperCase() || '文件' }} · {{ file.storageProfile?.speedClass === 'high_speed' ? '高速文件' : '普通文件' }}</p>
+              </div>
+            </div>
+            <div v-if="!needsCode" class="detail-actions"><el-button class="download-button" type="primary" size="large" :loading="downloading" :disabled="contentRestricted || (file.priceCents > 0 && !paidAllowed)" @click="download"><WyIcon v-if="!downloading" :d="iDownload" /><span>下载文件</span></el-button><el-button @click="copyPage"><WyIcon :d="iLink" /><span>复制链接</span></el-button><el-button v-if="previewKind && previewKind !== 'office'" :loading="previewLoading" :disabled="contentRestricted || (file.priceCents > 0 && !paidAllowed)" @click="preview"><WyIcon v-if="!previewLoading" :d="iRefresh" /><span>重新加载预览</span></el-button></div>
+            <dl class="aside-file-info">
+              <div><dt>文件状态</dt><dd class="safe-state" :class="{ 'state-pending': contentRestricted, 'state-danger': moderationStatus === 'blocked' }"><span></span>{{ fileStatusText }}</dd></div>
+              <div><dt>上传时间</dt><dd class="structured-time"><span>{{ dateText(file.createdAt) }}</span><small>UTC+8</small></dd></div>
+              <div><dt>访问范围</dt><dd>{{ file.visibility === 'public' ? '公开展示' : file.visibility === 'hidden' ? '仅链接访问' : '受限访问' }}</dd></div>
+              <div v-if="file.passwordRequired"><dt>提取码</dt><dd>{{ needsCode || contentRestricted ? '需要提取码' : '提取码已验证' }}</dd></div>
+              <div><dt>下载次数</dt><dd>{{ file.traffic?.totalDownloads || 0 }}</dd></div>
+            </dl>
+          </el-card>
           <el-card v-if="file.securitySummary" shadow="never" class="security-card"
             ><template #header><h2>安全检测</h2></template><SecuritySummary :summary="file.securitySummary" :file-type="file.extension"
           /></el-card>
-          <el-card shadow="never" class="file-info-card"
-            ><template #header><h2>文件信息</h2></template>
-            <dl class="aside-file-info">
-              <div>
-                <dt>文件类型</dt>
-                <dd>{{ file.extension.toUpperCase() || '文件' }}</dd>
-              </div>
-              <div>
-                <dt>文件大小</dt>
-                <dd>{{ sizeText(file.size) }}</dd>
-              </div>
-              <div>
-                <dt>上传时间</dt>
-                <dd class="structured-time">
-                  <span>{{ dateText(file.createdAt) }}</span
-                  ><small>UTC+8</small>
-                </dd>
-              </div>
-              <div>
-                <dt>下载次数</dt>
-                <dd>{{ file.traffic?.totalDownloads || 0 }}</dd>
-              </div>
-              <div>
-                <dt>文件状态</dt>
-                <dd
-                  class="safe-state"
-                  :class="{
-                    'state-pending': contentRestricted,
-                    'state-danger': moderationStatus === 'blocked',
-                  }"
-                >
-                  <span></span>{{ fileStatusText }}
-                </dd>
-              </div>
-              <div class="filename-row">
-                <dt>文件名称</dt>
-                <dd>{{ file.name }}</dd>
-              </div>
-            </dl></el-card
-          >
         </aside>
       </div>
     </template>
@@ -188,11 +127,14 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import PanPurchase from '@/components/PanPurchase/index.vue'
+import FileTile from '@/components/FileTile.vue'
 import SecuritySummary from '@/components/SecuritySummary.vue'
 import type { SecurityQueue } from '@/api/pan'
 import { ElImageViewer, ElMessage, type InputInstance } from 'element-plus'
 import { onlineMediaKind } from '@/utils/pan-media'
-import { ArrowLeft, Document, Download, Loading, View } from '@element-plus/icons-vue'
+import { Loading } from '@element-plus/icons-vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iDownload, iFile, iLeft, iLink, iRefresh, iShield, iText } from '@/icons/line'
 import MarkdownPreview from '@/components/MarkdownPreview.vue'
 import { checkContent, dateText, getPublicFile, getPublicStreamUrl, getPublicText, PortalError, safeUrl, sizeText, translatePublicText, unlockFile, type CleanedFile, type PortalSite, type PublicFile } from './api'
 defineProps<{ site?: PortalSite }>()
@@ -574,6 +516,9 @@ function closePreview() {
   mediaPending.value = false
   previewError.value = ''
 }
+function copyPage(event: MouseEvent) {
+  if (file.value) void copy(`${location.origin}/f/${file.value.fileId}`, '文件链接', event)
+}
 async function copy(value: string, label: string, event?: MouseEvent) {
   const button = event?.currentTarget as HTMLElement | null
   try {
@@ -613,437 +558,80 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
-.detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 25%);
-  gap: 16px;
-  align-items: start;
-}
-.detail-primary,
-.detail-aside {
-  display: grid;
-  gap: 14px;
-}
-.detail-aside {
-  position: sticky;
-  top: 76px;
-}
-.preview-card,
-.security-card,
-.traffic-card {
-  margin: 0;
-}
-.preview-primary {
-  overflow: hidden;
-}
-.preview-heading {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
-.preview-heading > div {
-  min-width: 0;
-}
-.preview-heading h1 {
-  font-size: 17px;
-  margin: 0 0 3px;
-  overflow-wrap: anywhere;
-}
-.preview-heading p {
-  font-size: 12px;
-  color: var(--portal-muted);
-  margin: 0;
-}
-.preview-progress-note {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 9px;
-  padding: 7px 10px;
-  border-radius: 7px;
-  background: var(--el-color-primary-light-9);
-  color: var(--portal-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.preview-progress-note > .el-icon {
-  flex: 0 0 auto;
-  color: var(--el-color-primary);
-  animation: preview-spin 1.1s linear infinite;
-}
-@keyframes preview-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.preview-error-note {
-  margin-bottom: 9px;
-}
-.preview-surface {
-  min-height: 300px;
-  background: var(--el-fill-color-light);
-  border: 1px solid var(--portal-border);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-.preview-surface .native-preview {
-  display: flex;
-  width: 100%;
-  min-height: 300px;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 10px;
-  background: transparent;
-}
-.image-zoom {
-  max-width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: zoom-in;
-}
-.image-zoom:disabled {
-  cursor: default;
-}
-.image-zoom:focus-visible {
-  outline: 2px solid var(--el-color-primary);
-  outline-offset: 3px;
-}
-.preview-surface .native-image {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: min(620px, 68vh);
-  object-fit: contain;
-}
-.preview-surface video {
-  max-width: 100%;
-  max-height: min(620px, 68vh);
-}
-.preview-surface audio {
-  margin: auto;
-}
-.preview-text {
-  align-items: stretch;
-}
-.preview-text .native-preview {
-  align-items: stretch;
-}
-.text-preview {
-  width: 100%;
-  max-height: min(440px, 52vh);
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.preview-placeholder {
-  display: flex;
-  min-height: 260px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-  color: var(--portal-muted);
-  padding: 22px;
-}
-.preview-placeholder > .el-icon {
-  font-size: 42px;
-  color: #79a8e8;
-}
-.preview-placeholder strong {
-  font-size: 15px;
-  color: var(--portal-text);
-}
-.preview-placeholder span {
-  font-size: 12px;
-  max-width: 360px;
-  line-height: 1.6;
-}
-.restricted-preview {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  min-height: 190px;
-  padding: 28px;
-  border: 1px solid var(--el-color-info-light-7);
-  border-radius: 9px;
-  background: var(--el-color-info-light-9);
-}
-.restricted-preview > .el-icon {
-  font-size: 30px;
-  color: var(--el-color-info);
-  flex: 0 0 auto;
-}
-.restricted-preview.moderation-active > .el-icon {
-  animation: preview-spin 1.1s linear infinite;
-}
-.restricted-preview strong {
-  display: block;
-  font-size: 18px;
-  color: var(--portal-text);
-}
-.restricted-preview p {
-  margin: 8px 0 0;
-  color: var(--portal-muted);
-  line-height: 1.65;
-}
-.restricted-preview small {
-  display: block;
-  margin-top: 13px;
-  color: var(--portal-muted);
-  line-height: 1.6;
-}
-.restricted-preview .queue-estimate {
-  display: inline-block;
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--el-color-info-light-8) 72%, transparent);
-  color: var(--portal-text);
-  font-weight: 650;
-}
-.restricted-blocked {
-  border-color: var(--el-color-danger-light-7);
-  background: var(--el-color-danger-light-9);
-}
-.restricted-blocked > .el-icon {
-  color: var(--el-color-danger);
-}
-.preview-access {
-  max-width: 520px;
-  margin: 60px auto;
-}
-.detail-actions {
-  padding-top: 12px;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.detail-aside h2 {
-  font-size: 16px;
-  margin: 0;
-}
-.detail-aside :deep(.security-heading > strong) {
-  display: none;
-}
-.aside-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-}
-.aside-metrics div {
-  background: var(--el-fill-color-light);
-  border-radius: 8px;
-  padding: 10px 6px;
-  text-align: center;
-}
-.aside-metrics strong,
-.aside-metrics span {
-  display: block;
-}
-.aside-metrics strong {
-  font-size: 18px;
-}
-.aside-metrics span {
-  font-size: 10px;
-  color: var(--portal-muted);
-  margin-top: 3px;
-}
-.traffic-note {
-  font-size: 11px;
-  margin: 10px 0 0;
-}
-.links-card {
-  margin: 0;
-}
-.share-tabs :deep(.el-tabs__header) {
-  margin-bottom: 14px;
-}
-.share-tabs :deep(.el-tabs__item) {
-  font-weight: 650;
-}
-.tab-file-info {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 24px;
-  margin: 0;
-}
-.tab-file-info div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--portal-border);
-}
-.tab-file-info dt {
-  font-size: 12px;
-  color: var(--portal-muted);
-}
-.tab-file-info dd {
-  font-size: 12px;
-  font-weight: 650;
-  margin: 0;
-  text-align: right;
-}
-.empty-tab {
-  margin: 4px 0;
-}
-.detail-layout {
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 28%);
-}
-.preview-card,
-.security-card,
-.file-info-card {
-  margin: 0;
-}
-.preview-surface iframe {
-  display: block;
-  width: 100%;
-  height: min(560px, 65vh);
-  min-height: 390px;
-  border: 0;
-  border-radius: 5px;
-  background: #fff;
-}
-.preview-pdf .native-preview {
-  align-items: stretch;
-}
-.detail-aside h2 {
-  font-size: 18px;
-}
-.aside-file-info {
-  margin: 0;
-}
-.aside-file-info > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 13px 2px;
-  border-bottom: 1px solid var(--portal-border);
-}
-.aside-file-info dt {
-  color: var(--portal-muted);
-}
-.aside-file-info dd {
-  margin: 0;
-  font-weight: 700;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-.aside-file-info .safe-state {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--el-color-success);
-}
-.aside-file-info .safe-state.state-pending {
-  color: var(--el-color-info);
-}
-.aside-file-info .safe-state.state-danger {
-  color: var(--el-color-danger);
-}
-.safe-state span {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.aside-file-info .filename-row {
-  display: block;
-  border-bottom: 0;
-}
-.filename-row dd {
-  text-align: left;
-  margin-top: 8px;
-  line-height: 1.55;
-}
-.copy-button {
-  min-width: 72px;
-  height: 34px;
-  margin: 0;
-  border-radius: 8px;
-}
-.embed-row {
-  align-items: start;
-}
-.embed-row strong {
-  padding-top: 9px;
-}
-.embed-row :deep(.el-textarea__inner) {
-  min-height: 58px !important;
-  padding: 9px 12px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.embed-row .copy-button {
-  margin-top: 1px;
-}
-.structured-time {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-.structured-time small {
-  color: var(--portal-muted);
-  font-size: 10px;
-  line-height: 1;
-  letter-spacing: 0.04em;
-}
-@media (max-width: 900px) {
-  .detail-layout {
-    grid-template-columns: 1fr;
-  }
-  .detail-aside {
-    position: static;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 640px) {
-  .detail-layout {
-    gap: 14px;
-  }
-  .detail-aside {
-    grid-template-columns: 1fr;
-  }
-  .preview-surface {
-    min-height: 220px;
-  }
-  .preview-surface .native-preview {
-    min-height: 220px;
-    padding: 6px;
-  }
-  .preview-surface .native-image,
-  .preview-surface video {
-    max-height: 420px;
-  }
-  .preview-surface iframe {
-    height: 420px;
-    min-height: 420px;
-  }
-  .restricted-preview {
-    min-height: 160px;
-    padding: 20px;
-  }
-  .preview-access {
-    margin: 60px auto;
-  }
-  .preview-heading h1 {
-    font-size: 16px;
-  }
-  .embed-row strong {
-    padding-top: 0;
-  }
-  .embed-row .copy-button {
-    margin-top: 0;
-  }
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.detail-primary, .detail-aside { display: grid; gap: 14px; min-width: 0; }
+.detail-aside { position: sticky; top: 16px; }
+#app .preview-card :deep(.el-card__body) { padding: 12px !important; }
+.file-head { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.file-head > div { min-width: 0; }
+.file-head h1 { font-size: 16px; font-weight: 600; line-height: 1.5; }
+.file-head p { margin: 2px 0 0; color: var(--wy-muted); font-size: 13px; line-height: 1.6; }
+.file-head-card .detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 16px 0 6px; }
+.file-head-card .detail-actions .el-button { width: 100%; padding-right: 8px; padding-left: 8px; }
+.file-head-card .download-button { grid-column: 1 / -1; height: 42px; font-size: 15px; font-weight: 600; }
+.file-head-card .detail-actions > .el-button:nth-child(2):last-child { grid-column: 1 / -1; }
+.preview-progress-note { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--wy-soft); color: var(--wy-regular); font-size: 13px; line-height: 1.5; }
+.preview-progress-note > .el-icon { flex: 0 0 auto; color: var(--el-color-primary); animation: preview-spin 1.1s linear infinite; }
+@keyframes preview-spin { to { transform: rotate(360deg); } }
+.preview-error-note { margin-bottom: 12px; }
+.preview-surface { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 420px; overflow: hidden; border-radius: 12px; background: var(--wy-soft); }
+.preview-surface .native-preview { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 420px; padding: 14px; }
+.preview-surface > .secondary { margin: 14px 14px 0; }
+.image-zoom { min-width: 0; max-width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.image-zoom:disabled { cursor: default; }
+.image-zoom:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 3px; }
+.preview-surface .native-image { display: block; width: auto; max-width: 100%; height: auto; max-height: min(620px, 68vh); border-radius: 10px; object-fit: contain; }
+.preview-surface video { max-width: 100%; max-height: min(620px, 68vh); border-radius: 10px; }
+.preview-surface audio { margin: auto; }
+.preview-surface iframe { display: block; width: 100%; height: min(560px, 65vh); min-height: 390px; border: 0; border-radius: 10px; background: #fff; }
+.preview-text, .preview-text .native-preview, .preview-pdf .native-preview { align-items: stretch; }
+.text-preview { width: 100%; max-height: min(440px, 52vh); overflow: auto; overscroll-behavior: contain; }
+.preview-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 280px; padding: 24px; color: var(--wy-muted); text-align: center; }
+.preview-placeholder > .kind-tile { --tile: 60px; margin-bottom: 8px; background: var(--wy-surface); }
+.preview-placeholder strong { color: var(--wy-text); font-size: 16px; font-weight: 600; }
+.preview-placeholder span { max-width: 380px; font-size: 14px; line-height: 1.7; }
+.preview-placeholder .el-button { margin-top: 8px; }
+.restricted-preview { display: flex; align-items: flex-start; gap: 16px; min-height: 190px; padding: 26px; border-radius: 12px; background: var(--wy-soft); }
+.restricted-preview > .el-icon { flex: 0 0 auto; width: 44px; height: 44px; color: var(--wy-muted); font-size: 26px; }
+.restricted-preview > .kind-tile { --tile: 44px; background: var(--wy-surface); }
+.restricted-preview.moderation-active > .el-icon { animation: preview-spin 1.1s linear infinite; }
+.restricted-preview strong { display: block; color: var(--wy-text); font-size: 16px; font-weight: 600; line-height: 1.5; }
+.restricted-preview p { margin: 8px 0 0; color: var(--wy-regular); line-height: 1.7; }
+.restricted-preview small { display: block; margin-top: 14px; color: var(--wy-muted); font-size: 13px; line-height: 1.6; }
+.restricted-preview .queue-estimate { display: inline-block; padding: 7px 12px; border-radius: 10px; background: var(--wy-surface); color: var(--wy-text); font-weight: 600; }
+.restricted-blocked > .kind-tile { color: var(--wy-danger-ink); }
+.preview-access { max-width: 520px; margin: 56px auto; }
+
+.share-tabs :deep(.el-tabs__header) { margin-bottom: 16px; }
+.copy-button { min-width: 76px; margin: 0; }
+.embed-row { align-items: start; }
+.embed-row strong { padding-top: 9px; }
+.embed-row :deep(.el-textarea__inner) { min-height: 58px !important; padding: 10px 14px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.empty-tab { margin: 4px 0; }
+.aside-file-info { margin: 0; }
+.aside-file-info > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--wy-line); font-size: 13.5px; line-height: 20px; }
+.aside-file-info > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.aside-file-info dt { flex: 0 0 auto; color: var(--wy-muted); }
+.aside-file-info dd { margin: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.aside-file-info .safe-state { display: flex; align-items: center; gap: 7px; color: var(--wy-success-ink); }
+.aside-file-info .safe-state.state-pending { color: var(--wy-info-ink); }
+.aside-file-info .safe-state.state-danger { color: var(--wy-danger-ink); }
+.safe-state span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.structured-time { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 6px; }
+.structured-time small { color: var(--wy-muted); font-size: 11px; font-weight: 400; }
+@media (max-width: 960px) {
+  .detail-layout { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  .detail-primary, .detail-aside { display: contents; }
+  .file-head-card { order: -1; }
+}
+@media (max-width: 680px) {
+  #app .preview-card :deep(.el-card__body) { padding: 8px !important; }
+  .preview-surface, .preview-surface .native-preview { min-height: 220px; }
+  .preview-surface .native-preview { padding: 6px; }
+  .preview-surface .native-image, .preview-surface video { max-height: 420px; }
+  .preview-surface iframe { height: 420px; min-height: 420px; }
+  .restricted-preview { min-height: 160px; gap: 12px; padding: 18px 16px; }
+  .preview-access { margin: 28px 10px; }
+  .embed-row strong { padding-top: 0; }
 }
 </style>

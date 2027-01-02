@@ -151,11 +151,10 @@ function loadData() {
   margin-bottom: 16px;
 }
 .stat-card {
-  background: var(--dict-drawer-card-bg, #f7f9fb);
-  border: 1px solid var(--dict-drawer-border-color, #e8ecf0);
-  border-radius: 6px;
   padding: 10px 14px;
   text-align: center;
+  border-radius: var(--wy-r-md);
+  background: var(--wy-soft);
 }
 .stat-num {
   font-size: 22px;
@@ -165,17 +164,17 @@ function loadData() {
 .stat-num.success { color: #27ae60; }
 .stat-num.danger  { color: #e74c3c; }
 .stat-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--dict-drawer-subtext-color, #95a5a6);
   margin-top: 4px;
 }
 .dict-item {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  border: 1px solid var(--dict-drawer-border-color, #e8ecf0);
-  border-radius: 6px;
   overflow: hidden;
   margin-bottom: 8px;
+  border-radius: var(--wy-r-md);
+  background: var(--wy-soft);
 }
 .dict-cell {
   display: grid;

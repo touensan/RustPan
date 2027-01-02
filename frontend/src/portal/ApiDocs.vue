@@ -9,7 +9,7 @@
       <p>在请求头中传入 <code>Authorization: Bearer YOUR_API_KEY</code>。接口仍会校验账户权限、上传额度和文件审核状态。</p>
       <div class="endpoint-table" role="table" aria-label="API 接口列表">
         <div class="endpoint-row endpoint-head" role="row"><strong>方法</strong><strong>接口</strong><strong>用途</strong></div>
-        <div v-for="item in endpoints" :key="item.method + item.url" class="endpoint-row" role="row"><span class="method">{{ item.method }}</span><code>{{ item.url }}</code><span>{{ item.description }}</span></div>
+        <div v-for="item in endpoints" :key="item.method + item.url" class="endpoint-row" role="row"><span class="method" :class="`is-${item.method.toLowerCase()}`">{{ item.method }}</span><code>{{ item.url }}</code><span>{{ item.description }}</span></div>
       </div>
     </el-card>
     <el-card shadow="never" class="api-docs-card">
@@ -49,5 +49,31 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.api-docs-page{max-width:1120px;margin:0 auto}.api-docs-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:18px}.api-docs-heading h1{font-size:25px;margin:0 0 5px}.api-docs-heading p{margin:0;color:var(--portal-muted);font-size:13px}.api-docs-card{margin-bottom:16px;border-radius:12px}.api-docs-card p{font-size:13px}.endpoint-table{border:1px solid var(--portal-border);border-radius:8px;overflow:hidden}.endpoint-row{display:grid;grid-template-columns:76px minmax(280px,1.25fr) minmax(180px,1fr);gap:12px;align-items:center;min-height:44px;padding:8px 14px;border-bottom:1px solid var(--portal-border);font-size:13px}.endpoint-row:last-child{border-bottom:0}.endpoint-head{min-height:38px;background:var(--el-fill-color-light);color:var(--portal-muted);font-size:12px}.method{color:var(--portal-blue);font-weight:750}.endpoint-row code{overflow-wrap:anywhere}pre{margin:0 0 14px;padding:14px;border-radius:8px;background:var(--el-fill-color-light);overflow:auto;font-size:12px;line-height:1.7}@media(max-width:700px){.api-docs-heading{display:grid}.api-docs-heading .primary-link{width:fit-content}.endpoint-row{grid-template-columns:62px minmax(0,1fr)}.endpoint-row>*:last-child{grid-column:1/-1}.endpoint-head>*:last-child{display:none}}
+.api-docs-page { display: grid; gap: 14px; }
+.api-docs-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.api-docs-heading p { margin: 2px 0 0; color: var(--wy-muted); font-size: 13.5px; }
+.api-docs-heading .primary-link { flex-shrink: 0; }
+.api-docs-card p { margin: 0 0 14px; font-size: 14px; line-height: 1.8; }
+.api-docs-card p:last-child { margin-bottom: 0; }
+.api-docs-card h3 { margin: 22px 0 6px; font-size: 15px; font-weight: 600; }
+.api-docs-card p code { padding: 2px 7px; border-radius: 6px; background: var(--wy-soft-strong); font-size: 13px; overflow-wrap: anywhere; }
+.endpoint-row { display: grid; grid-template-columns: 76px minmax(280px, 1.25fr) minmax(180px, 1fr); align-items: center; gap: 12px; min-height: 46px; padding: 9px 14px; border-bottom: 1px solid var(--wy-line); font-size: 13.5px; }
+.endpoint-row:last-child { border-bottom: 0; }
+.endpoint-row.endpoint-head { min-height: 38px; border: 0; border-radius: 10px; background: var(--wy-soft); color: var(--wy-muted); font-size: 12.5px; }
+.endpoint-head strong { font-weight: 500; }
+.method { justify-self: start; padding: 2px 8px; border-radius: 6px; background: var(--wy-soft-strong); color: var(--wy-regular); font-size: 11.5px; font-weight: 700; line-height: 18px; }
+.method.is-get { color: var(--wy-success-ink); }
+.method.is-post, .method.is-put { color: var(--wy-accent-ink); }
+.method.is-delete { color: var(--wy-danger-ink); }
+.endpoint-row code { overflow-wrap: anywhere; }
+pre { margin: 0 0 16px; padding: 18px; overflow: auto; border-radius: var(--wy-r-md); background: var(--wy-soft); font-size: 13px; line-height: 1.75; }
+@media (max-width: 700px) {
+  .api-docs-page { gap: 12px; }
+  .api-docs-heading { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .endpoint-row { grid-template-columns: 58px minmax(0, 1fr); gap: 4px 10px; padding: 12px 4px; }
+  .endpoint-row > *:last-child { grid-column: 2; color: var(--wy-muted); }
+  .endpoint-row.endpoint-head { display: none; }
+  .section-heading { flex-wrap: wrap; gap: 4px 16px; }
+  pre { padding: 14px; }
+}
 </style>

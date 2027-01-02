@@ -1,78 +1,32 @@
 <template>
-  <div class="errPage-container">
-    <el-button icon="arrow-left" class="pan-back-btn" @click="back">
-      返回
-    </el-button>
-    <el-row>
-      <el-col :span="12">
-        <h1 class="text-jumbo text-ginormous">
-          401
-        </h1>
-        <h2>您没有访问权限！</h2>
-        <h6>请切换到有访问权限的账号，或联系站点管理员。</h6>
-        <ul class="list-unstyled">
-          <li class="link-type">
-            <router-link to="/">
-              回首页
-            </router-link>
-          </li>
-        </ul>
-      </el-col>
-      <el-col :span="12">
-        <img :src="'/admin/whiteyun.svg'" width="240" style="max-width: 100%" alt="Whiteyun">
-      </el-col>
-    </el-row>
-  </div>
+  <AuthShell :width="480">
+    <div class="error-copy">
+      <h1>没有访问权限</h1>
+      <p>当前账号不能打开这个页面。需要使用时，请联系管理员开通。</p>
+      <div class="error-actions">
+        <el-button type="primary" @click="router.push('/')">返回首页</el-button>
+        <el-button @click="back">返回上一页</el-button>
+      </div>
+    </div>
+  </AuthShell>
 </template>
 
 <script setup lang="ts">
-const { proxy } = getCurrentInstance()
+import { useRoute, useRouter } from 'vue-router'
+import AuthShell from '@/components/AuthShell.vue'
 
-function back(): void {
-  if (proxy.$route.query.noGoBack) {
-    proxy.$router.push({ path: "/" })
-  } else {
-    proxy.$router.go(-1)
-  }
+const route = useRoute()
+const router = useRouter()
+function back() {
+  if (route.query.noGoBack) router.push('/')
+  else router.go(-1)
 }
 </script>
 
-<style lang="scss" scoped>
-.errPage-container {
-  width: 800px;
-  max-width: 100%;
-  margin: 100px auto;
-  .pan-back-btn {
-    background: #008489;
-    color: #fff;
-    border: none !important;
-  }
-  .pan-gif {
-    margin: 0 auto;
-    display: block;
-  }
-  .pan-img {
-    display: block;
-    margin: 0 auto;
-    width: 100%;
-  }
-  .text-jumbo {
-    font-size: 60px;
-    font-weight: 700;
-    color: #484848;
-  }
-  .list-unstyled {
-    font-size: 14px;
-    li {
-      padding-bottom: 5px;
-    }
-    a {
-      color: #008489;
-      text-decoration: none;
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-  }
-}
+<style scoped>
+.error-copy { text-align: center; }
+.error-copy h1 { margin: 0; font-size: 20px; font-weight: 650; }
+.error-copy p { margin: 6px 0 22px; color: var(--wy-muted); font-size: 14px; line-height: 1.75; }
+.error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.error-actions .el-button { min-width: 120px; margin: 0; }
 </style>

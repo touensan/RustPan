@@ -1,6 +1,6 @@
 <template>
   <div class="header-search">
-    <svg-icon class-name="search-icon" icon-class="search" @click.stop="click" />
+    <button class="search-trigger" :class="{ 'is-compact': compact }" type="button" aria-label="搜索菜单" @click.stop="click"><WyIcon :d="iSearch" /><span v-if="!compact">搜索菜单</span></button>
     <el-dialog
       v-model="show"
       width="600"
@@ -42,7 +42,7 @@
               @mouseleave="activeIndex = -1"
             >
               <div class="left">
-                <svg-icon class="menu-icon" :icon-class="item.icon" />
+                <NavIcon class="menu-icon" :name="item.icon" :title="item.title[item.title.length - 1]" />
               </div>
               <div class="search-info" @click="change(item)">
                 <div class="menu-title" v-html="highlightText(item.title.join(' / '))"></div>
@@ -78,10 +78,14 @@
 
 <script setup lang="ts">
 import Fuse from 'fuse.js'
+import NavIcon from '@/components/NavIcon.vue'
+import WyIcon from '@/components/WyIcon.vue'
+import { iSearch } from '@/icons/line'
 import { getNormalPath } from '@/utils/ruoyi'
 import { isHttp } from '@/utils/validate'
-import useSettingsStore from '@/store/modules/settings'
 import usePermissionStore from '@/store/modules/permission'
+
+defineProps<{ compact?: boolean }>()
 
 interface SearchItem {
   path: string
@@ -98,7 +102,6 @@ const show = ref<boolean>(false)
 const fuse = ref<Fuse<SearchItem> | undefined>(undefined)
 const headerSearchSelectRef = ref<any>(null)
 const router = useRouter()
-const theme = computed(() => useSettingsStore().theme)
 const routes = computed(() => usePermissionStore().defaultRoutes)
 
 function click(): void {
@@ -205,8 +208,7 @@ function querySearch(query: string): void {
 function activeStyle(index: number): Record<string, string> {
   if (index !== activeIndex.value) return {}
   return {
-    "background-color": theme.value,
-    "color": "#fff"
+    "background-color": 'var(--wy-soft-strong)'
   }
 }
 
@@ -246,89 +248,88 @@ watch(searchPool, (list: SearchItem[]) => {
 </script>
 
 <style lang='scss' scoped>
+.search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: 220px;
+  height: 36px;
+  margin-right: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--wy-soft);
+  color: var(--wy-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover { background: var(--wy-soft-strong); color: var(--wy-text); }
+  &:focus-visible { outline: 2px solid var(--el-color-primary); }
+  &.is-compact { width: 36px; padding: 0; justify-content: center; }
+}
+
+@media (max-width: 1180px) {
+  .search-trigger { width: 140px; }
+}
+
 :deep(.el-dialog__header) {
-  padding: 6px !important;
+  padding: 0 !important;
 }
 
 :deep(.highlight) {
-  color: red;
-  font-weight: 600;
-}
-
-:deep(.is-active .highlight) {
-  color: rgba(255, 255, 255, 0.9);
-  font-weight: 600;
-}
-
-.header-search {
-  .search-icon {
-    cursor: pointer;
-    font-size: 18px;
-    vertical-align: middle;
-  }
+  color: var(--wy-accent-ink);
+  font-weight: 700;
 }
 
 .result-count {
-  padding: 6px 16px 0;
-  font-size: 12px;
-  color: #aaa;
+  padding: 12px 4px 0;
+  color: var(--wy-muted);
+  font-size: 13px;
 
   strong {
-    color: red;
-    font-weight: 600;
+    color: var(--wy-text);
   }
 }
 
 .result-wrap {
-  height: 280px;
-  margin: 4px 0;
+  height: 300px;
+  margin: 12px 0 4px;
 
   .search-item {
     display: flex;
-    height: 48px;
     align-items: center;
-    padding-right: 10px;
-    border-radius: 4px;
-    transition: background 0.15s;
+    gap: 12px;
+    height: 50px;
+    padding: 0 12px;
+    border-radius: 10px;
+    cursor: pointer;
 
-    .left {
-      width: 60px;
-      text-align: center;
-      flex-shrink: 0;
-
-      .menu-icon {
-        width: 18px;
-        height: 18px;
-      }
+    .menu-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--wy-muted);
     }
 
     .search-info {
-      padding-left: 5px;
-      margin-top: 10px;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
       flex: 1;
       overflow: hidden;
-
-      .menu-title,
-      .menu-path {
-        height: 20px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .menu-path {
-        color: #ccc;
-        font-size: 10px;
-      }
     }
-  }
 
-  .search-item:hover {
-    cursor: pointer;
+    .menu-title,
+    .menu-path {
+      height: 20px;
+      overflow: hidden;
+      font-size: 14px;
+      line-height: 20px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .menu-path {
+      color: var(--wy-muted);
+      font-size: 12px;
+    }
   }
 
   .empty-state {
@@ -336,28 +337,22 @@ watch(searchPool, (list: SearchItem[]) => {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 100%;
+    height: 280px;
+    color: var(--wy-muted);
 
     .empty-icon {
-      font-size: 42px;
-      color: #e0e0e0;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+      font-size: 36px;
     }
 
     .empty-text {
-      font-size: 14px;
-      color: #999;
       margin: 0 0 6px;
-
-      strong {
-        color: #666;
-      }
+      font-size: 14px;
     }
 
     .empty-tip {
-      font-size: 12px;
-      color: #bbb;
       margin: 0;
+      font-size: 13px;
     }
   }
 }
@@ -365,10 +360,9 @@ watch(searchPool, (list: SearchItem[]) => {
 .search-footer {
   display: flex;
   align-items: center;
-  gap: 28px;
-  padding: 10px 20px;
-  border-top: 1px solid #f0f0f0;
-  color: #999;
+  gap: 24px;
+  padding-top: 12px;
+  color: var(--wy-muted);
   font-size: 12px;
 
   .shortcut-item {
@@ -381,17 +375,15 @@ watch(searchPool, (list: SearchItem[]) => {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 5px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    background: #f7f7f7;
-    color: #555;
-    font-size: 11px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--wy-soft-strong);
+    color: var(--wy-regular);
     font-family: inherit;
+    font-size: 12px;
     line-height: 1;
-    box-shadow: 0 1px 0 #ccc;
   }
 }
 </style>

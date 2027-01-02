@@ -132,3 +132,12 @@ test('background and limited reviews display the reported scope on accessible fi
   assert.match(detail, /const fileStatusText = computed\(\s*\(\) => file\.value\?\.securitySummary\?\.displayStatus/)
   assert.match(detail, /const moderationActive[^\n]+securitySummary\?\.asyncModeration/)
 })
+
+test('phones never zoom the page when a field is focused', () => {
+  for (const file of ['../index.html', '../portal/index.html']) {
+    const html = fs.readFileSync(path.join(__dirname, file), 'utf8')
+    assert.match(html, /name="viewport" content="[^"]*maximum-scale=1, user-scalable=no"/)
+  }
+  const native = read('assets/styles/whiteyun-native.scss')
+  assert.match(native, /pointer: coarse[\s\S]*touch-action: pan-x pan-y[\s\S]*input, textarea, select \{ font-size: 16px !important; \}/)
+})
